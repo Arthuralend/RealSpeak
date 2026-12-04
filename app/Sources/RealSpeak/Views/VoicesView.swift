@@ -172,7 +172,10 @@ struct VoiceDetailView: View {
     }
 
     private func add(_ urls: [URL]) {
-        let files = urls.filter { audioTypes.contains(where: { t in UTType(filenameExtension: $0.pathExtension)?.conforms(to: t) == true }) }
+        let files = urls.filter { url in
+            guard let type = UTType(filenameExtension: url.pathExtension) else { return false }
+            return audioTypes.contains { type.conforms(to: $0) }
+        }
         guard !files.isEmpty else { return }
         Task {
             busy = true
