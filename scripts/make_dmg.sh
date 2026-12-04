@@ -16,7 +16,7 @@ cat > "$STAGE/Как установить.txt" <<'TXT'
    Если macOS всё равно не пускает, выполните в Терминале:
      xattr -dr com.apple.quarantine /Applications/RealSpeak.app
 3. При первом запуске нажмите «Установить движок»: скачаются Python-библиотеки
-   и нейросети (~5–6 ГБ, 10–30 минут). Дальше всё работает офлайн.
+   и нейросети (~9 ГБ, 15–40 минут). Дальше всё работает офлайн.
 TXT
 rm -f "$DMG"
 hdiutil create -volname "RealSpeak" -srcfolder "$STAGE" -ov -format UDZO "$DMG"

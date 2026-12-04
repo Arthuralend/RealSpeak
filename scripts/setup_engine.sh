@@ -48,6 +48,14 @@ print("Models ready.")
 PY
 fi
 
+# Chatterbox (Russian/English) in its own venv. Optional: a failure here
+# leaves OmniVoice working for all three languages.
+if [[ "${WITH_CHATTERBOX:-0}" == "1" ]]; then
+  echo "Installing Chatterbox for Russian/English…"
+  bash "$(dirname "$0")/setup_chatterbox.sh" "${1:-}" \
+    || echo "WARNING: Chatterbox was not installed; Russian/English will use OmniVoice."
+fi
+
 if [[ -n "${ENGINE_VERSION:-}" ]]; then
   echo "$ENGINE_VERSION" > "$SUPPORT/engine-version"
 fi

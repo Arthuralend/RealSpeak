@@ -3,6 +3,7 @@
 # emotion control, plus voice conversion to boost Armenian timbre similarity.
 # It lives in its own venv because its pinned dependencies clash with mlx-audio.
 set -euo pipefail
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 SUPPORT="$HOME/Library/Application Support/RealSpeak"
 VENV="$SUPPORT/chatterbox-venv"
@@ -14,7 +15,7 @@ uv venv --python 3.11 --allow-existing "$VENV"
 uv pip install --python "$VENV/bin/python" "chatterbox-tts>=0.1.7"
 
 # Point the engine at this interpreter
-python3 - "$SUPPORT/settings.json" "$VENV/bin/python" <<'PY'
+"$VENV/bin/python" - "$SUPPORT/settings.json" "$VENV/bin/python" <<'PY'
 import json, sys, pathlib
 path, py = pathlib.Path(sys.argv[1]), sys.argv[2]
 data = json.loads(path.read_text()) if path.exists() else {}

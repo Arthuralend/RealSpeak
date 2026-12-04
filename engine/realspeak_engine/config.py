@@ -25,9 +25,9 @@ def data_dir() -> Path:
 
 @dataclass
 class Settings:
-    # Which engine handles Russian/English when "auto" is requested.
-    # Armenian always goes to an engine that supports it (OmniVoice).
-    preferred_engine_ru_en: str = "omnivoice"
+    # Which engine handles Russian/English when "auto" is requested (falls back
+    # to OmniVoice if Chatterbox is not installed). Armenian always uses OmniVoice.
+    preferred_engine_ru_en: str = "chatterbox"
     omnivoice_model: str = "mlx-community/OmniVoice-bfloat16"
     whisper_model: str = "mlx-community/whisper-large-v3-turbo"
     # Python interpreter of a separate venv with `chatterbox-tts` installed (optional).

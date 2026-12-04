@@ -150,6 +150,7 @@ final class EngineController {
         var env = ProcessInfo.processInfo.environment
         env["ENGINE_SRC"] = engineDir.path
         env["ENGINE_VERSION"] = bundledVersion ?? "unknown"
+        env["WITH_CHATTERBOX"] = "1"
         env["PYTHONUNBUFFERED"] = "1"
         p.environment = env
         let pipe = Pipe()

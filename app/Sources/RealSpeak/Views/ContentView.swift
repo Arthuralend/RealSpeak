@@ -142,11 +142,11 @@ struct SetupView: View {
             Text("Добро пожаловать в RealSpeak").font(.largeTitle.bold())
             if installing {
                 ProgressView()
-                Text("Устанавливаю движок и скачиваю нейросети (≈5–6 ГБ). Это займёт 10–30 минут — один раз.")
+                Text("Устанавливаю движок и скачиваю нейросети (≈9 ГБ). Это займёт 15–40 минут — один раз.")
                     .foregroundStyle(.secondary)
             } else {
                 Text(reason).font(.title3)
-                Text("Будут установлены Python-окружение (MLX, PyTorch) и модели OmniVoice и Whisper — около 5–6 ГБ. После этого всё работает офлайн, на GPU вашего Mac.")
+                Text("Будут установлены Python-окружение (MLX, PyTorch) и модели: OmniVoice (армянский), Chatterbox (русский и английский) и Whisper — около 9 ГБ. После этого всё работает офлайн, на GPU вашего Mac.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: 520)
