@@ -126,6 +126,8 @@ struct EngineSettingsTab: View {
         case .starting: return "Запуск…"
         case .stopped: return "Остановлен"
         case .failed(let m): return m
+        case .needsSetup(let m): return m
+        case .installing: return "Установка…"
         }
     }
 }

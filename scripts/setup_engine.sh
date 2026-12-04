@@ -3,10 +3,13 @@
 #   ./scripts/setup_engine.sh            install
 #   ./scripts/setup_engine.sh --preload  install and download models now (~3 GB)
 set -euo pipefail
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SUPPORT="$HOME/Library/Application Support/RealSpeak"
 VENV="$SUPPORT/venv"
+# When run by RealSpeak.app the engine source comes from the app bundle.
+ENGINE_SRC="${ENGINE_SRC:-$REPO/engine}"
 
 if [[ "$(uname -s)" != "Darwin" || "$(uname -m)" != "arm64" ]]; then
   echo "RealSpeak needs macOS on Apple Silicon (M1 or newer) for MLX / Metal." >&2
@@ -22,7 +25,14 @@ fi
 mkdir -p "$SUPPORT"
 echo "Creating Python 3.12 environment in: $VENV"
 uv venv --python 3.12 --allow-existing "$VENV"
-uv pip install --python "$VENV/bin/python" -e "$REPO/engine[mlx]"
+if [[ -n "${ENGINE_VERSION:-}" ]]; then
+  # Installed from the app bundle: copy the source next to the venv (bundle may move)
+  rm -rf "$SUPPORT/engine-src"
+  cp -R "$ENGINE_SRC" "$SUPPORT/engine-src"
+  uv pip install --python "$VENV/bin/python" --reinstall-package realspeak-engine "$SUPPORT/engine-src[mlx]"
+else
+  uv pip install --python "$VENV/bin/python" -e "$ENGINE_SRC[mlx]"
+fi
 
 echo
 echo "Engine installed. Python: $VENV/bin/python"
@@ -37,3 +47,8 @@ load_stt("mlx-community/whisper-large-v3-turbo")
 print("Models ready.")
 PY
 fi
+
+if [[ -n "${ENGINE_VERSION:-}" ]]; then
+  echo "$ENGINE_VERSION" > "$SUPPORT/engine-version"
+fi
+echo "SETUP COMPLETE"

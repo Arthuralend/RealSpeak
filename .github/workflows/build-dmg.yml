@@ -1,0 +1,52 @@
+name: Build macOS DMG
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["app/**", "engine/**", "scripts/**", ".github/workflows/build-dmg.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  engine-tests:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e "engine[dev]" && cd engine && pytest -q
+
+  dmg:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app
+        run: |
+          set -o pipefail
+          mkdir -p build
+          ./scripts/build_app.sh 2>&1 | tee build/build-log.txt
+        shell: bash
+      - name: Make DMG
+        run: ./scripts/make_dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RealSpeak-dmg
+          path: build/RealSpeak.dmg
+      - name: Publish to the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || \
+            gh release create latest --prerelease --title "RealSpeak (latest build)" \
+              --notes "Автоматическая сборка из ветки ${GITHUB_REF_NAME}." --target "${GITHUB_SHA}"
+          gh release upload latest build/RealSpeak.dmg --clobber
+      - name: Publish build log on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view build-logs >/dev/null 2>&1 || \
+            gh release create build-logs --prerelease --title "Build logs" --notes "CI logs" --target "${GITHUB_SHA}"
+          gh release upload build-logs build/build-log.txt --clobber

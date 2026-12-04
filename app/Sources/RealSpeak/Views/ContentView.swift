@@ -28,6 +28,10 @@ struct ContentView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .failed(let message):
                     EngineFailedView(message: message)
+                case .needsSetup(let reason):
+                    SetupView(reason: reason, installing: false)
+                case .installing:
+                    SetupView(reason: "", installing: true)
                 }
                 if model.player.currentURL != nil {
                     Divider()
@@ -63,6 +67,7 @@ struct EngineStatusBadge: View {
         case .starting: return .orange
         case .stopped: return .gray
         case .failed: return .red
+        case .needsSetup, .installing: return .orange
         }
     }
 
@@ -74,6 +79,8 @@ struct EngineStatusBadge: View {
         case .starting: return "Запуск…"
         case .stopped: return "Остановлен"
         case .failed: return "Ошибка движка"
+        case .needsSetup: return "Нужна установка"
+        case .installing: return "Установка…"
         }
     }
 }
@@ -119,5 +126,58 @@ struct PlayerBar: View {
     private func format(_ t: TimeInterval) -> String {
         let s = Int(t.rounded())
         return String(format: "%d:%02d", s / 60, s % 60)
+    }
+}
+
+struct SetupView: View {
+    @Environment(AppModel.self) private var model
+    let reason: String
+    let installing: Bool
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "waveform.circle.fill")
+                .font(.system(size: 64))
+                .foregroundStyle(.tint)
+            Text("Добро пожаловать в RealSpeak").font(.largeTitle.bold())
+            if installing {
+                ProgressView()
+                Text("Устанавливаю движок и скачиваю нейросети (≈5–6 ГБ). Это займёт 10–30 минут — один раз.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(reason).font(.title3)
+                Text("Будут установлены Python-окружение (MLX, PyTorch) и модели OmniVoice и Whisper — около 5–6 ГБ. После этого всё работает офлайн, на GPU вашего Mac.")
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: 520)
+                Button {
+                    Task {
+                        await model.engine.runSetup()
+                        await model.refreshAll()
+                    }
+                } label: {
+                    Label("Установить движок", systemImage: "arrow.down.circle").padding(.horizontal, 10)
+                }
+                .controlSize(.large)
+                .buttonStyle(.borderedProminent)
+            }
+            if !model.engine.setupLog.isEmpty {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        Text(model.engine.setupLog)
+                            .font(.system(.caption, design: .monospaced))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .textSelection(.enabled)
+                        Color.clear.frame(height: 1).id("end")
+                    }
+                    .frame(maxWidth: 720, maxHeight: 220)
+                    .padding(8)
+                    .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
+                    .onChange(of: model.engine.setupLog) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
+                }
+            }
+        }
+        .padding(40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

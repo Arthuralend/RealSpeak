@@ -11,10 +11,14 @@ final class EngineController {
         case starting
         case running
         case failed(String)
+        /// Engine (Python + models) is not installed or is older than the app
+        case needsSetup(String)
+        case installing
     }
 
     var state: State = .stopped
     var log: String = ""
+    var setupLog: String = ""
     private(set) var client: APIClient?
 
     private var process: Process?
@@ -44,11 +48,17 @@ final class EngineController {
     func start() async {
         if case .running = state { return }
         if case .starting = state { return }
+        if case .installing = state { return }
         state = .starting
 
         if !externalURL.isEmpty, let url = URL(string: externalURL) {
             let externalToken = ProcessInfo.processInfo.environment["REALSPEAK_TOKEN"] ?? ""
             await connect(APIClient(baseURL: url, token: externalToken), timeout: 5)
+            return
+        }
+
+        if let reason = setupNeeded() {
+            state = .needsSetup(reason)
             return
         }
 
@@ -100,6 +110,82 @@ final class EngineController {
         process = p
         let url = URL(string: "http://127.0.0.1:\(port)")!
         await connect(APIClient(baseURL: url, token: token), timeout: 90)
+    }
+
+    // MARK: - First-run installation (from the engine bundled in the .app)
+
+    private var bundledEngine: URL? { Bundle.main.url(forResource: "engine", withExtension: nil) }
+    private var bundledSetupScript: URL? { Bundle.main.url(forResource: "setup_engine", withExtension: "sh", subdirectory: "scripts") }
+    private var bundledVersion: String? {
+        Bundle.main.url(forResource: "engine-version", withExtension: "txt")
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) }?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    private var installedVersion: String? {
+        (try? String(contentsOf: Self.appSupport.appendingPathComponent("engine-version"), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var canInstall: Bool { bundledEngine != nil && bundledSetupScript != nil }
+
+    private func setupNeeded() -> String? {
+        guard canInstall else { return nil }  // dev build: user manages the venv
+        let usingCustomPython = UserDefaults.standard.string(forKey: "pythonPath") != nil
+        if !FileManager.default.isExecutableFile(atPath: pythonPath) {
+            return "Нейросетевой движок ещё не установлен."
+        }
+        if !usingCustomPython, let b = bundledVersion, b != installedVersion {
+            return "Приложение обновилось — нужно обновить движок."
+        }
+        return nil
+    }
+
+    func runSetup() async {
+        guard let script = bundledSetupScript, let engineDir = bundledEngine else { return }
+        state = .installing
+        setupLog = ""
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/bash")
+        p.arguments = [script.path, "--preload"]
+        var env = ProcessInfo.processInfo.environment
+        env["ENGINE_SRC"] = engineDir.path
+        env["ENGINE_VERSION"] = bundledVersion ?? "unknown"
+        env["PYTHONUNBUFFERED"] = "1"
+        p.environment = env
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard !data.isEmpty, let text = String(data: data, encoding: .utf8) else { return }
+            Task { @MainActor in
+                guard let self else { return }
+                // Progress bars use \r: keep only the latest state of each line
+                for part in text.split(separator: "\r", omittingEmptySubsequences: false).enumerated() {
+                    if part.offset > 0, let nl = self.setupLog.lastIndex(of: "\n") {
+                        self.setupLog = String(self.setupLog[...nl])
+                    } else if part.offset > 0 {
+                        self.setupLog = ""
+                    }
+                    self.setupLog += part.element
+                }
+                if self.setupLog.count > 100_000 { self.setupLog = String(self.setupLog.suffix(80_000)) }
+            }
+        }
+        let status: Int32 = await withCheckedContinuation { cont in
+            p.terminationHandler = { cont.resume(returning: $0.terminationStatus) }
+            do { try p.run() } catch {
+                p.terminationHandler = nil
+                cont.resume(returning: -1)
+            }
+        }
+        pipe.fileHandleForReading.readabilityHandler = nil
+        if status == 0 {
+            state = .stopped
+            await start()
+        } else {
+            state = .needsSetup("Установка не удалась (код \(status)). Проверьте интернет и попробуйте снова — журнал ниже.")
+        }
     }
 
     private func connect(_ candidate: APIClient, timeout: TimeInterval) async {
