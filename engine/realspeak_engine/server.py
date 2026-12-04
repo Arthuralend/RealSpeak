@@ -20,6 +20,7 @@ from . import __version__
 from .config import SettingsStore, data_dir
 from .engines import EngineRegistry
 from .history import History
+from .models import delete_models, models_report
 from .pipeline import JobQueue, SynthRequest, Synthesizer
 from .text import LANGUAGES, segment
 from .transcribe import Transcriber
@@ -111,6 +112,19 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
         # Loading may download several GB: do it in the background
         threading.Thread(target=_safe_load, args=(engine,), daemon=True).start()
         return {"status": "loading"}
+
+    @app.get("/models")
+    def get_models():
+        return models_report(settings.get())
+
+    @app.delete("/models/{engine_id}")
+    def remove_models(engine_id: str):
+        try:
+            registry.get(engine_id).unload()
+            freed = delete_models(settings.get(), engine_id)
+        except KeyError:
+            raise HTTPException(404, "Unknown engine")
+        return {"deleted": engine_id, "freed_bytes": freed}
 
     @app.post("/engines/{engine_id}/unload")
     def unload_engine(engine_id: str):

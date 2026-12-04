@@ -1,15 +1,26 @@
 #!/usr/bin/env bash
-# Creates the RealSpeak engine environment (MLX + OmniVoice) on an Apple Silicon Mac.
-#   ./scripts/setup_engine.sh            install
-#   ./scripts/setup_engine.sh --preload  install and download models now (~3 GB)
+# Installs the RealSpeak engine on an Apple Silicon Mac.
+#
+#   COMPONENTS=omnivoice,chatterbox ./scripts/setup_engine.sh --preload
+#
+# COMPONENTS (comma-separated, default "omnivoice"):
+#   omnivoice   OmniVoice on MLX: Armenian + Russian + English, and Whisper (~3 GB)
+#   chatterbox  Chatterbox Multilingual on PyTorch MPS: Russian + English (~4 GB)
+# --preload downloads the model weights now instead of on first use.
+# Re-running only adds what is missing; installed components are kept.
 set -euo pipefail
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
+SCRIPTS="$(cd "$(dirname "$0")" && pwd)"
 SUPPORT="$HOME/Library/Application Support/RealSpeak"
 VENV="$SUPPORT/venv"
 # When run by RealSpeak.app the engine source comes from the app bundle.
 ENGINE_SRC="${ENGINE_SRC:-$REPO/engine}"
+COMPONENTS=",${COMPONENTS:-omnivoice},"
+PRELOAD="${1:-}"
+
+want() { [[ "$COMPONENTS" == *",$1,"* ]]; }
 
 if [[ "$(uname -s)" != "Darwin" || "$(uname -m)" != "arm64" ]]; then
   echo "RealSpeak needs macOS on Apple Silicon (M1 or newer) for MLX / Metal." >&2
@@ -17,43 +28,49 @@ if [[ "$(uname -s)" != "Darwin" || "$(uname -m)" != "arm64" ]]; then
 fi
 
 if ! command -v uv >/dev/null 2>&1; then
-  echo "Installing uv (Python package manager)…"
+  echo "==> Installing uv (Python package manager)…"
   curl -LsSf https://astral.sh/uv/install.sh | sh
   export PATH="$HOME/.local/bin:$PATH"
 fi
 
 mkdir -p "$SUPPORT"
-echo "Creating Python 3.12 environment in: $VENV"
+echo "==> Python environment: $VENV"
 uv venv --python 3.12 --allow-existing "$VENV"
-if [[ -n "${ENGINE_VERSION:-}" ]]; then
-  # Installed from the app bundle: copy the source next to the venv (bundle may move)
-  rm -rf "$SUPPORT/engine-src"
-  cp -R "$ENGINE_SRC" "$SUPPORT/engine-src"
-  uv pip install --python "$VENV/bin/python" --reinstall-package realspeak-engine "$SUPPORT/engine-src[mlx]"
-else
-  uv pip install --python "$VENV/bin/python" -e "$ENGINE_SRC[mlx]"
+
+# Keep OmniVoice if it was installed before (app updates re-run this script)
+EXTRAS=""
+if want omnivoice || "$VENV/bin/python" -c "import mlx_audio" >/dev/null 2>&1; then
+  EXTRAS="[mlx]"
 fi
 
-echo
-echo "Engine installed. Python: $VENV/bin/python"
+echo "==> Installing engine ${EXTRAS:-(core)}"
+if [[ -n "${ENGINE_VERSION:-}" ]]; then
+  # From the app bundle: copy the source next to the venv (the bundle may move)
+  rm -rf "$SUPPORT/engine-src"
+  cp -R "$ENGINE_SRC" "$SUPPORT/engine-src"
+  uv pip install --python "$VENV/bin/python" --reinstall-package realspeak-engine "$SUPPORT/engine-src$EXTRAS"
+else
+  uv pip install --python "$VENV/bin/python" -e "$ENGINE_SRC$EXTRAS"
+fi
 
-if [[ "${1:-}" == "--preload" ]]; then
-  echo "Downloading OmniVoice and Whisper models…"
+if want omnivoice && [[ "$PRELOAD" == "--preload" ]]; then
+  echo "==> Downloading OmniVoice and Whisper (~3 GB)…"
   "$VENV/bin/python" - <<'PY'
 from mlx_audio.tts.utils import load as load_tts
 from mlx_audio.stt.utils import load as load_stt
 load_tts("mlx-community/OmniVoice-bfloat16")
 load_stt("mlx-community/whisper-large-v3-turbo")
-print("Models ready.")
+print("OmniVoice and Whisper ready.")
 PY
 fi
 
-# Chatterbox (Russian/English) in its own venv. Optional: a failure here
-# leaves OmniVoice working for all three languages.
-if [[ "${WITH_CHATTERBOX:-0}" == "1" ]]; then
-  echo "Installing Chatterbox for Russian/English…"
-  bash "$(dirname "$0")/setup_chatterbox.sh" "${1:-}" \
-    || echo "WARNING: Chatterbox was not installed; Russian/English will use OmniVoice."
+if want chatterbox; then
+  echo "==> Installing Chatterbox (Russian/English)…"
+  if ! bash "$SCRIPTS/setup_chatterbox.sh" "$PRELOAD"; then
+    echo "ERROR: Chatterbox installation failed." >&2
+    want omnivoice || exit 1
+    echo "WARNING: continuing without Chatterbox; OmniVoice will read Russian/English."
+  fi
 fi
 
 if [[ -n "${ENGINE_VERSION:-}" ]]; then

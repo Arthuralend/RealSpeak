@@ -6,7 +6,6 @@ private let audioTypes: [UTType] = [.audio, .wav, .mp3, .mpeg4Audio, .aiff]
 struct VoicesView: View {
     @Environment(AppModel.self) private var model
     @State private var selection: String?
-    @State private var showNew = false
 
     var body: some View {
         HSplitView {
@@ -24,8 +23,13 @@ struct VoicesView: View {
             .frame(minWidth: 220, idealWidth: 250, maxWidth: 320)
             .overlay {
                 if model.voices.isEmpty {
-                    ContentUnavailableView("Нет голосов", systemImage: "person.wave.2",
-                                           description: Text("Добавьте 10–30 секунд чистой речи, чтобы клонировать голос."))
+                    ContentUnavailableView {
+                        Label("Нет голосов", systemImage: "person.wave.2")
+                    } description: {
+                        Text("Загрузите или запишите 10–30 секунд чистой речи — и RealSpeak будет говорить этим голосом.")
+                    } actions: {
+                        Button("Клонировать голос…") { model.showNewVoice = true }.buttonStyle(.borderedProminent)
+                    }
                 }
             }
 
@@ -41,10 +45,11 @@ struct VoicesView: View {
         }
         .toolbar {
             ToolbarItem {
-                Button { showNew = true } label: { Label("Новый голос", systemImage: "plus") }
+                Button { model.showNewVoice = true } label: { Label("Клонировать голос", systemImage: "plus") }
             }
         }
-        .sheet(isPresented: $showNew) { NewVoiceSheet() }
+        .sheet(isPresented: Binding(get: { model.showNewVoice && model.section == .voices },
+                                    set: { model.showNewVoice = $0 })) { NewVoiceSheet() }
     }
 }
 
@@ -202,7 +207,7 @@ struct NewVoiceSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Новый голос").font(.title2.bold()).padding([.top, .horizontal], 20)
+            Text("Клонирование голоса").font(.title2.bold()).padding([.top, .horizontal], 20)
             Form {
                 TextField("Имя", text: $name, prompt: Text("напр. Ани — диктор"))
                 Picker("Родной язык диктора", selection: $language) {

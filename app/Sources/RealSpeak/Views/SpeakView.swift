@@ -27,6 +27,10 @@ struct SpeakView: View {
                 }
             }
             .background(Color(nsColor: .textBackgroundColor))
+            if let item = model.lastResult {
+                Divider()
+                ResultBar(item: item)
+            }
             Divider()
             bottomBar
         }
@@ -40,6 +44,7 @@ struct SpeakView: View {
             }
         }
         .sheet(isPresented: $showPreview) { PreviewSheet(chunks: preview) }
+        .sheet(isPresented: $model.showNewVoice) { NewVoiceSheet() }
     }
 
     private var topBar: some View {
@@ -53,6 +58,13 @@ struct SpeakView: View {
                 }
             }
             .frame(maxWidth: 300)
+
+            Button {
+                model.showNewVoice = true
+            } label: {
+                Label("Клонировать голос…", systemImage: "person.crop.circle.badge.plus")
+            }
+            .help("Создать голос из записи 10–30 секунд речи")
 
             Picker("Язык", selection: $model.request.language) {
                 ForEach(Language.allCases) { l in Text(l.title).tag(l.rawValue) }
@@ -239,5 +251,37 @@ struct PreviewSheet: View {
         case "ru": return .blue
         default: return .green
         }
+    }
+}
+
+/// The last generated clip: play, save to a file, show in Finder.
+struct ResultBar: View {
+    @Environment(AppModel.self) private var model
+    let item: HistoryItem
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Готово · \(item.voiceName) · \(String(format: "%d:%02d", Int(item.duration) / 60, Int(item.duration) % 60))")
+                    .font(.callout.weight(.medium))
+                if let saved = model.lastSavedURL {
+                    Text("Сохранено: \(saved.path)").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                } else {
+                    Text("Хранится в Истории. Нажмите «Сохранить…», чтобы выбрать файл.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            Button { Task { await model.play(item) } } label: { Label("Слушать", systemImage: "play.fill") }
+            Button { Task { await model.export(item) } } label: { Label("Сохранить…", systemImage: "square.and.arrow.down") }
+                .keyboardShortcut("s", modifiers: .command)
+                .buttonStyle(.borderedProminent)
+            Button { Task { await model.revealInFinder(item) } } label: { Image(systemName: "folder") }
+                .help("Показать в Finder")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color.green.opacity(0.06))
     }
 }

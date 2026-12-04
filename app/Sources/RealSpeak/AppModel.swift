@@ -33,9 +33,18 @@ final class AppModel {
     var voices: [Voice] = []
     var history: [HistoryItem] = []
     var settings: EngineSettings?
+    var modelsReport: ModelsReport?
+    var showNewVoice = false
+    var lastSavedURL: URL?
+
+    /// When set, every generated clip is also copied into this folder.
+    var autoSaveFolder: String {
+        get { UserDefaults.standard.string(forKey: "autoSaveFolder") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "autoSaveFolder") }
+    }
 
     // Synthesis form
-    var request = SynthRequest(text: "")
+    var request = SynthRequest(text: "", format: UserDefaults.standard.string(forKey: "defaultFormat") ?? "wav")
     var currentJob: Job?
     var lastResult: HistoryItem?
     var errorMessage: String?
@@ -63,6 +72,7 @@ final class AppModel {
             voices = try await v
             history = try await hi
             settings = try await s
+            modelsReport = try? await client.models()
         } catch {
             report(error)
         }
@@ -100,6 +110,10 @@ final class AppModel {
                     history = try await client.history()
                     if let item = history.first(where: { $0.id == rid }) {
                         lastResult = item
+                        lastSavedURL = nil
+                        if !autoSaveFolder.isEmpty {
+                            await saveCopy(item, to: URL(fileURLWithPath: autoSaveFolder, isDirectory: true))
+                        }
                         await play(item)
                     }
                     await refreshHealth()
@@ -157,18 +171,53 @@ final class AppModel {
         do {
             let src = try await localFile(for: item)
             let panel = NSSavePanel()
-            let base = item.text.prefix(40)
-                .components(separatedBy: CharacterSet.alphanumerics.union(.whitespaces).inverted).joined()
-                .trimmingCharacters(in: .whitespaces)
-            panel.nameFieldStringValue = "\(base.isEmpty ? "RealSpeak" : base).\(item.fileExtension)"
+            panel.nameFieldStringValue = suggestedName(for: item)
+            if !autoSaveFolder.isEmpty { panel.directoryURL = URL(fileURLWithPath: autoSaveFolder) }
             if let type = UTType(filenameExtension: item.fileExtension) {
                 panel.allowedContentTypes = [type]
             }
             guard panel.runModal() == .OK, let dst = panel.url else { return }
             try? FileManager.default.removeItem(at: dst)
             try FileManager.default.copyItem(at: src, to: dst)
+            if lastResult?.id == item.id { lastSavedURL = dst }
         } catch {
             report(error)
+        }
+    }
+
+    /// File name built from the start of the text, e.g. "Բարև ձեզ.wav"
+    func suggestedName(for item: HistoryItem) -> String {
+        let base = item.text.prefix(40)
+            .components(separatedBy: CharacterSet.alphanumerics.union(.whitespaces).inverted).joined()
+            .trimmingCharacters(in: .whitespaces)
+        return "\(base.isEmpty ? "RealSpeak" : base).\(item.fileExtension)"
+    }
+
+    /// Copy a clip into a folder without asking (auto-save), never overwriting.
+    func saveCopy(_ item: HistoryItem, to folder: URL) async {
+        do {
+            let src = try await localFile(for: item)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let name = suggestedName(for: item)
+            let stem = (name as NSString).deletingPathExtension
+            var dst = folder.appendingPathComponent(name)
+            var n = 2
+            while FileManager.default.fileExists(atPath: dst.path) {
+                dst = folder.appendingPathComponent("\(stem) \(n).\(item.fileExtension)")
+                n += 1
+            }
+            try FileManager.default.copyItem(at: src, to: dst)
+            lastSavedURL = dst
+        } catch {
+            report(error)
+        }
+    }
+
+    func revealInFinder(_ item: HistoryItem) async {
+        if let saved = lastSavedURL, lastResult?.id == item.id {
+            NSWorkspace.shared.activateFileViewerSelecting([saved])
+        } else if let url = try? await localFile(for: item) {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
         }
     }
 
@@ -198,6 +247,7 @@ final class AppModel {
             let v = try await client.createVoice(name: name, language: language, description: description,
                                                  transcript: transcript, files: files)
             voices.append(v)
+            request.voiceId = v.id  // ready to speak with the new voice
             return true
         } catch {
             report(error)
@@ -247,6 +297,32 @@ final class AppModel {
         do {
             settings = try await client.saveSettings(s)
             await refreshHealth()
+        } catch {
+            report(error)
+        }
+    }
+
+    func refreshModels() async {
+        guard let client else { return }
+        modelsReport = try? await client.models()
+    }
+
+    func install(_ component: EngineController.Component) async {
+        await engine.runSetup(components: [component])
+        await refreshAll()
+    }
+
+    func remove(_ component: EngineController.Component) async {
+        guard let client else { return }
+        do {
+            try await client.deleteModels(component.rawValue)
+            if component == .chatterbox, var s = settings {
+                s.chatterboxPython = ""
+                settings = try await client.saveSettings(s)
+                engine.removeChatterboxEnvironment()
+            }
+            await refreshHealth()
+            await refreshModels()
         } catch {
             report(error)
         }

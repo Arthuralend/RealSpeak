@@ -165,4 +165,7 @@ struct APIClient: Sendable {
     }
 
     func deleteHistory(_ id: String) async throws { try await delete("history/\(id)") }
+
+    func models() async throws -> ModelsReport { try await get("models") }
+    func deleteModels(_ engineId: String) async throws { try await delete("models/\(engineId)") }
 }

@@ -112,6 +112,44 @@ final class EngineController {
         await connect(APIClient(baseURL: url, token: token), timeout: 90)
     }
 
+    // MARK: - Installable components
+
+    enum Component: String, CaseIterable, Identifiable {
+        case omnivoice, chatterbox
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .omnivoice: return "OmniVoice"
+            case .chatterbox: return "Chatterbox"
+            }
+        }
+        var summary: String {
+            switch self {
+            case .omnivoice: return "Армянский, русский, английский · MLX (Metal) · + Whisper для расшифровки образцов · ≈3 ГБ. Нужен для армянского."
+            case .chatterbox: return "Русский и английский, регулировка эмоций · PyTorch MPS · ≈4 ГБ. Самое естественное звучание ru/en."
+            }
+        }
+    }
+
+    var chatterboxVenv: URL { Self.appSupport.appendingPathComponent("chatterbox-venv", isDirectory: true) }
+
+    func isInstalled(_ c: Component) -> Bool {
+        let fm = FileManager.default
+        switch c {
+        case .chatterbox:
+            return fm.isExecutableFile(atPath: chatterboxVenv.appendingPathComponent("bin/python").path)
+        case .omnivoice:
+            let lib = Self.appSupport.appendingPathComponent("venv/lib")
+            let pythons = (try? fm.contentsOfDirectory(atPath: lib.path)) ?? []
+            return pythons.contains { fm.fileExists(atPath: lib.appendingPathComponent("\($0)/site-packages/mlx_audio").path) }
+        }
+    }
+
+    /// Removes the Chatterbox Python environment (model weights are removed via the engine API).
+    func removeChatterboxEnvironment() {
+        try? FileManager.default.removeItem(at: chatterboxVenv)
+    }
+
     // MARK: - First-run installation (from the engine bundled in the .app)
 
     private var bundledEngine: URL? { Bundle.main.url(forResource: "engine", withExtension: nil) }
@@ -140,8 +178,9 @@ final class EngineController {
         return nil
     }
 
-    func runSetup() async {
-        guard let script = bundledSetupScript, let engineDir = bundledEngine else { return }
+    func runSetup(components: Set<Component>) async {
+        guard let script = bundledSetupScript, let engineDir = bundledEngine, !components.isEmpty else { return }
+        stop()
         state = .installing
         setupLog = ""
         let p = Process()
@@ -150,7 +189,7 @@ final class EngineController {
         var env = ProcessInfo.processInfo.environment
         env["ENGINE_SRC"] = engineDir.path
         env["ENGINE_VERSION"] = bundledVersion ?? "unknown"
-        env["WITH_CHATTERBOX"] = "1"
+        env["COMPONENTS"] = components.map(\.rawValue).sorted().joined(separator: ",")
         env["PYTHONUNBUFFERED"] = "1"
         p.environment = env
         let pipe = Pipe()

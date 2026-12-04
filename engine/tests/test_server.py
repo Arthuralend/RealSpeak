@@ -127,3 +127,19 @@ def test_worker_protocol(tmp_path):
         w.call({"cmd": "boom"})
     w.stop()
     assert not w.running
+
+
+def test_models_report_and_delete(client, tmp_path, monkeypatch):
+    cache = tmp_path / "hf"
+    monkeypatch.setenv("HF_HUB_CACHE", str(cache))
+    blob = cache / "models--ResembleAI--chatterbox" / "blobs" / "abc"
+    blob.parent.mkdir(parents=True)
+    blob.write_bytes(b"x" * 1000)
+    r = client.get("/models").json()
+    assert r["cache_dir"] == str(cache)
+    assert r["engines"]["chatterbox"]["bytes"] == 1000
+    assert r["engines"]["chatterbox"]["downloaded"] is True
+    assert r["engines"]["omnivoice"]["downloaded"] is False
+    assert client.delete("/models/chatterbox").json()["freed_bytes"] == 1000
+    assert not blob.exists()
+    assert client.delete("/models/nope").status_code == 404

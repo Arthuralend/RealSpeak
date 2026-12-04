@@ -68,6 +68,17 @@ open build/RealSpeak.app
 Приложение само запускает движок. Данные (голоса, история, настройки) лежат в
 `~/Library/Application Support/RealSpeak`.
 
+## Где что хранится
+
+| Что | Папка |
+|---|---|
+| Нейросети (веса моделей) | `~/.cache/huggingface/hub/` — папки `models--mlx-community--OmniVoice-bfloat16`, `models--mlx-community--whisper-large-v3-turbo`, `models--ResembleAI--chatterbox` |
+| Python-окружения движков | `~/Library/Application Support/RealSpeak/venv` и `…/chatterbox-venv` |
+| Голоса, история озвучек, настройки | `~/Library/Application Support/RealSpeak/voices`, `…/history`, `…/settings.json` |
+
+Все папки можно открыть из приложения: Настройки → Модели → «Где хранятся файлы».
+Там же можно установить или удалить каждый движок отдельно.
+
 ## Как добиться качества уровня ElevenLabs
 
 - **Образец**: 10–30 секунд чистой речи, без музыки, эха и шума, один диктор.

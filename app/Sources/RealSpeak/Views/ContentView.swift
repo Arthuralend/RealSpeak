@@ -133,6 +133,7 @@ struct SetupView: View {
     @Environment(AppModel.self) private var model
     let reason: String
     let installing: Bool
+    @State private var selected: Set<EngineController.Component> = []
 
     var body: some View {
         VStack(spacing: 18) {
@@ -142,24 +143,50 @@ struct SetupView: View {
             Text("Добро пожаловать в RealSpeak").font(.largeTitle.bold())
             if installing {
                 ProgressView()
-                Text("Устанавливаю движок и скачиваю нейросети (≈9 ГБ). Это займёт 15–40 минут — один раз.")
+                Text("Устанавливаю и скачиваю нейросети. Это может занять 10–40 минут — один раз.")
                     .foregroundStyle(.secondary)
             } else {
                 Text(reason).font(.title3)
-                Text("Будут установлены Python-окружение (MLX, PyTorch) и модели: OmniVoice (армянский), Chatterbox (русский и английский) и Whisper — около 9 ГБ. После этого всё работает офлайн, на GPU вашего Mac.")
-                    .multilineTextAlignment(.center)
+                Text("Выберите, какие движки скачать. Добавить или удалить их можно позже в Настройках → Модели.")
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: 520)
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(EngineController.Component.allCases) { c in
+                        Toggle(isOn: Binding(
+                            get: { selected.contains(c) },
+                            set: { if $0 { selected.insert(c) } else { selected.remove(c) } }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Text(c.title).font(.headline)
+                                    if model.engine.isInstalled(c) {
+                                        Text("установлен").font(.caption).foregroundStyle(.green)
+                                    }
+                                }
+                                Text(c.summary).font(.callout).foregroundStyle(.secondary)
+                            }
+                        }
+                        .toggleStyle(.checkbox)
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: 560, alignment: .leading)
+                .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 10))
+                if !selected.contains(.omnivoice) && !model.engine.isInstalled(.omnivoice) {
+                    Label("Без OmniVoice армянский язык будет недоступен.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange).font(.callout)
+                }
                 Button {
+                    let components = selected
                     Task {
-                        await model.engine.runSetup()
+                        await model.engine.runSetup(components: components)
                         await model.refreshAll()
                     }
                 } label: {
-                    Label("Установить движок", systemImage: "arrow.down.circle").padding(.horizontal, 10)
+                    Label("Установить", systemImage: "arrow.down.circle").padding(.horizontal, 10)
                 }
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
+                .disabled(selected.isEmpty)
             }
             if !model.engine.setupLog.isEmpty {
                 ScrollViewReader { proxy in
@@ -179,5 +206,10 @@ struct SetupView: View {
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear {
+            // Update: keep what is installed. First run: suggest both.
+            let installed = Set(EngineController.Component.allCases.filter { model.engine.isInstalled($0) })
+            selected = installed.isEmpty ? Set(EngineController.Component.allCases) : installed
+        }
     }
 }

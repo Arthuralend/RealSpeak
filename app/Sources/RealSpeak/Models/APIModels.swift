@@ -136,3 +136,19 @@ enum Language: String, CaseIterable, Identifiable {
         }
     }
 }
+
+struct ModelsReport: Codable {
+    struct Repo: Codable, Hashable {
+        let repo: String
+        let path: String
+        let downloaded: Bool
+        let bytes: Int
+    }
+    struct EngineModels: Codable {
+        let repos: [Repo]
+        let bytes: Int
+        let downloaded: Bool
+    }
+    let cacheDir: String
+    let engines: [String: EngineModels]
+}
