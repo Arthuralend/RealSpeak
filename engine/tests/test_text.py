@@ -58,3 +58,8 @@ def test_currency():
     assert normalize("It costs $5", "en") == "It costs five dollars"
     assert normalize("Цена 300 ₽", "ru") == "Цена триста рублей"
     assert normalize("1500 ֏", "hy") == "հազար հինգ հարյուր դրամ"
+
+
+def test_user_stress_marks_survive_normalization():
+    assert normalize("Старинный з+амок, 2 + 2", "ru") == "Старинный з+амок, два плюс два"
+    assert "+" not in normalize("C++ code", "en")

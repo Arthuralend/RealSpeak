@@ -56,6 +56,11 @@ class VoicePatch(BaseModel):
 class PreviewBody(BaseModel):
     text: str
     language: str = "auto"
+    engine: str = "auto"
+
+
+def body_engine(body: "PreviewBody") -> str:
+    return body.engine or "auto"
 
 
 def create_app(root: Path | None = None, token: str | None = None, warmup: bool = False) -> FastAPI:
@@ -142,8 +147,17 @@ def create_app(root: Path | None = None, token: str | None = None, warmup: bool 
     def preview(body: PreviewBody):
         """Show how the text will be split, normalized and routed."""
         out = []
+        cb = registry.engines.get("chatterbox")
         for c in segment(body.text, body.language):
-            out.append({**asdict(c)})
+            item = asdict(c)
+            if c.lang == "ru" and cb is not None:
+                try:
+                    engine, _ = registry.resolve(body_engine(body), "ru")
+                    if engine is cb:
+                        item["stressed"] = cb.stressed(c.text)
+                except Exception:
+                    pass
+            out.append(item)
         return {"chunks": out}
 
     @app.post("/synthesize")

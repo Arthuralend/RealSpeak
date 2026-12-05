@@ -26,6 +26,59 @@ def reply(**payload):
     _PROTO.flush()
 
 
+# --------------------------------------------------------------------------- #
+# Russian stress. Chatterbox was trained on Russian text with stress marks
+# (its tokenizer calls `russian_text_stresser`, which is not on PyPI and so is
+# normally missing). We mark stress with RUAccent instead: it resolves
+# homographs from context (за́мок / замо́к) and restores ё. Users can force a
+# stress by typing "+" before the vowel: "з+амок".
+# --------------------------------------------------------------------------- #
+STRESS_MARK = "\u0301"  # combining acute accent, placed after the stressed vowel
+_VOWELS = "аеёиоуыэюяАЕЁИОУЫЭЮЯ"
+
+
+def plus_to_mark(text):
+    """'прив+ет' -> 'приве́т' (the form Chatterbox's tokenizer expects)."""
+    out = []
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if ch == "+" and i + 1 < len(text) and text[i + 1] in _VOWELS:
+            out.append(text[i + 1] + STRESS_MARK)
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+class Stresser:
+    def __init__(self):
+        self.model = None
+        self.error = None
+
+    def load(self):
+        if self.model is None and self.error is None:
+            try:
+                from ruaccent import RUAccent
+
+                acc = RUAccent()
+                acc.load(omograph_model_size="turbo3.1", use_dictionary=True)
+                self.model = acc
+            except Exception as e:  # stress is an improvement, never a blocker
+                self.error = f"{type(e).__name__}: {e}"
+                print(f"[chatterbox-worker] RUAccent unavailable: {self.error}", file=sys.stderr)
+        return self.model
+
+    def apply(self, text, auto=True):
+        if auto and self.load() is not None:
+            try:
+                text = self.model.process_all(text)
+            except Exception as e:
+                print(f"[chatterbox-worker] RUAccent failed: {e}", file=sys.stderr)
+        return plus_to_mark(text)
+
+
 class Worker:
     def __init__(self, device):
         self.device = device
@@ -37,6 +90,7 @@ class Worker:
         self._tts_ref = None
         self._default_conds = None
         self._vc_ref = None
+        self.stresser = Stresser()
 
     def _device(self):
         import torch
@@ -81,15 +135,23 @@ class Worker:
         cmd = req.get("cmd")
         if cmd == "load":
             self.load_tts()
-            return {}
+            if req.get("stress", True):
+                self.stresser.load()
+            return {"stress": self.stresser.model is not None, "stress_error": self.stresser.error}
+        if cmd == "stress":  # for previews and tests
+            return {"text": self.stresser.apply(req["text"], req.get("auto", True))}
         if cmd == "tts":
             model = self.load_tts()
             if req.get("seed") is not None:
                 torch.manual_seed(int(req["seed"]))
             exaggeration = float(req.get("exaggeration", 0.5))
             self._use_voice(model, req.get("ref"), exaggeration)
+            text = req["text"]
+            if req["lang"] == "ru":
+                text = self.stresser.apply(text, auto=req.get("stress", True))
+                print(f"[chatterbox-worker] ru text: {text}", file=sys.stderr)
             wav = model.generate(
-                req["text"],
+                text,
                 language_id=req["lang"],
                 audio_prompt_path=None,
                 exaggeration=exaggeration,

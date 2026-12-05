@@ -50,6 +50,12 @@ struct ModelsSettings: View {
                         Text("OmniVoice (MLX)").tag("omnivoice")
                         Text("Chatterbox (PyTorch MPS)").tag("chatterbox")
                     }
+                    Toggle("Автоматические ударения в русском (RUAccent)", isOn: Binding(
+                        get: { binding.wrappedValue.russianAutoStress ?? true },
+                        set: { binding.wrappedValue.russianAutoStress = $0 }
+                    ))
+                    Text("Нейросеть расставляет ударения с учётом контекста (за́мок / замо́к) и восстанавливает «ё». Ударение в любом слове можно задать вручную: «+» перед гласной.")
+                        .font(.caption).foregroundStyle(.secondary)
                     Toggle("Усиление сходства для армянского (Chatterbox VC)", isOn: binding.armenianSimilarityBoost)
                     Text("Армянский всегда синтезирует OmniVoice. Опция дополнительно прогоняет результат через голосовой конвертер Chatterbox — тембр ближе к образцу, но синтез медленнее.")
                         .font(.caption).foregroundStyle(.secondary)

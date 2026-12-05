@@ -100,9 +100,10 @@ class ChatterboxEngine(Engine):
     supports_expressiveness = True
     max_chunk_chars = 260
 
-    def __init__(self, python: str = "", device: str = "mps"):
+    def __init__(self, python: str = "", device: str = "mps", auto_stress: bool = True):
         self.python = python
         self.device = device
+        self.auto_stress = auto_stress
         self.worker = ChatterboxWorker(python, device) if python else None
         self._model_ready = False
 
@@ -122,8 +123,10 @@ class ChatterboxEngine(Engine):
         ok, reason = self.availability()
         if not ok:
             raise RuntimeError(reason)
-        self.worker.call({"cmd": "load"})
+        resp = self.worker.call({"cmd": "load", "stress": self.auto_stress})
         self._model_ready = True
+        if self.auto_stress and resp.get("stress_error"):
+            print(f"[realspeak] Russian auto-stress unavailable: {resp['stress_error']}", flush=True)
 
     def unload(self) -> None:
         self._model_ready = False
@@ -143,6 +146,7 @@ class ChatterboxEngine(Engine):
                     "text": text,
                     "lang": lang,
                     "ref": str(voice.path) if voice else None,
+                    "stress": self.auto_stress,
                     "out": str(out),
                     "exaggeration": 0.25 + 0.75 * float(np.clip(params.expressiveness, 0, 1)),
                     "cfg_weight": 0.3 + 0.4 * stability,
@@ -154,6 +158,12 @@ class ChatterboxEngine(Engine):
         if abs(params.speed - 1.0) > 0.01:
             audio = au.time_stretch(audio, au.TARGET_SR, params.speed)
         return audio, au.TARGET_SR
+
+    def stressed(self, text: str) -> str | None:
+        """Russian text with the stress marks Chatterbox will use (None if not running)."""
+        if not self.loaded:
+            return None
+        return self.worker.call({"cmd": "stress", "text": text, "auto": self.auto_stress})["text"]
 
     def convert_voice(self, audio: np.ndarray, sr: int, voice: VoiceRef) -> np.ndarray:
         """Re-voice ``audio`` with the reference timbre (Chatterbox VC)."""

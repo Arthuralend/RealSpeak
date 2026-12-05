@@ -58,13 +58,19 @@ class Synthesizer:
         if not req.text.strip():
             raise ValueError("Text is empty")
         settings = self.settings.get()
-        voice_ref = None
         voice_name = "Default"
+        refs: dict[str, VoiceRef] = {}
         if req.voice_id:
             voice = self.voices.get(req.voice_id)
-            path, transcript = self.voices.reference(req.voice_id)
-            voice_ref = VoiceRef(path=path, transcript=transcript, name=voice.name)
             voice_name = voice.name
+
+        def voice_for(lang: str) -> VoiceRef | None:
+            if not req.voice_id:
+                return None
+            if lang not in refs:
+                path, transcript = self.voices.reference(req.voice_id, lang)
+                refs[lang] = VoiceRef(path=path, transcript=transcript, name=voice_name)
+            return refs[lang]
 
         # Chunk with the smallest limit among engines that may be used.
         max_chars = min(e.max_chunk_chars for e in self.registry.engines.values() if e.id != "mock")
@@ -108,6 +114,7 @@ class Synthesizer:
                     engine.last_error = f"Ошибка загрузки: {e}"
                     raise
             progress(i / len(chunks), f"Speaking {i + 1}/{len(chunks)} · {chunk.lang} · {engine.name}")
+            voice_ref = voice_for(chunk.lang)
             t0 = time.time()
             audio, engine_sr = engine.synthesize(chunk.text, chunk.lang, voice_ref, params)
             print(

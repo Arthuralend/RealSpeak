@@ -151,12 +151,29 @@ class VoiceLibrary:
         with self._lock:
             shutil.rmtree(self._dir(voice_id), ignore_errors=True)
 
-    def reference(self, voice_id: str) -> tuple[Path, str]:
-        """Path of the primary cleaned sample and its transcript."""
+    def reference(self, voice_id: str, lang: str | None = None) -> tuple[Path, str]:
+        """Cleaned sample to clone from, and its transcript.
+
+        Intonation and accent are copied from the sample, so for each language
+        prefer a sample spoken in that language (detected from its transcript);
+        otherwise use the primary (★) sample.
+        """
         voice = self.get(voice_id)
         if not voice.samples:
             raise ValueError(f"Voice '{voice.name}' has no samples yet")
-        s = voice.samples[voice.primary]
+        index = voice.primary
+        if lang:
+            from .text import detect_language
+
+            def lang_of(i: int) -> str | None:
+                t = voice.samples[i].transcript.strip()
+                return detect_language(t) if t else None
+
+            if lang_of(voice.primary) != lang:
+                matches = [i for i in range(len(voice.samples)) if lang_of(i) == lang]
+                if matches:
+                    index = max(matches, key=lambda i: _sample_score(voice.samples[i].report))
+        s = voice.samples[index]
         return self._dir(voice_id) / s.file, s.transcript
 
     def sample_path(self, voice_id: str, index: int) -> Path:

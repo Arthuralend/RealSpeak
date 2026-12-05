@@ -45,6 +45,8 @@ speak chatterbox ru "Привет! Это проверка русского яз
 speak omnivoice hy "Բարև ձեզ։ Սա հայերենի ստուգում է։"
 speak auto en "Hello, this is a test."
 kill $ENGINE_PID 2>/dev/null
+step "russian stress as sent to Chatterbox"
+grep -E "chatterbox-worker\] ru text|RUAccent|stress" "$LOGS/engine.log" || echo "no stress lines"
 
 step "app launch screenshot"
 open "$APP"; sleep 25

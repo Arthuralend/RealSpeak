@@ -77,6 +77,9 @@ _ABBREVIATIONS: dict[str, list[tuple[str, str]]] = {
     ],
 }
 
+_STRESS_PLUS = re.compile(r"\+(?=[аеёиоуыэюяАЕЁИОУЫЭЮЯ])")
+_KEEP = "\uE000"  # placeholder that survives the symbol filter
+
 _PERCENT = {"ru": "процентов", "en": "percent", "hy": "տոկոս"}
 _PLUS = {"ru": "плюс", "en": "plus", "hy": "գումարած"}
 
@@ -173,9 +176,12 @@ def normalize(text: str, lang: str) -> str:
     text = expand_abbreviations(text)
     text = re.sub(r"\s\+\s?(?=\d)", f" {_PLUS[lang]} ", text)
     text = _expand_numbers(text, lang)
+    # Keep user stress marks: "+" right before a Russian vowel ("з+амок")
+    text = _STRESS_PLUS.sub(_KEEP, text)
     # Drop characters that TTS models cannot pronounce (emoji, symbols)
     text = "".join(
-        ch for ch in text if unicodedata.category(ch)[0] in ("L", "M", "N", "P", "Z") or ch in "\n"
+        ch for ch in text if unicodedata.category(ch)[0] in ("L", "M", "N", "P", "Z") or ch in "\n" + _KEEP
     )
+    text = text.replace(_KEEP, "+")
     text = re.sub(r"[ \t ]+", " ", text)
     return text.strip()

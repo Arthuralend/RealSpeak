@@ -57,13 +57,14 @@ struct SpeakView: View {
                     Text(v.name).tag(Optional(v.id))
                 }
             }
-            .frame(maxWidth: 300)
+            .frame(minWidth: 230, maxWidth: 300)
 
             Button {
                 model.showNewVoice = true
             } label: {
                 Label("Клонировать голос…", systemImage: "person.crop.circle.badge.plus")
             }
+            .fixedSize()
             .help("Создать голос из записи 10–30 секунд речи")
 
             Picker("Язык", selection: $model.request.language) {
@@ -81,6 +82,9 @@ struct SpeakView: View {
         HStack(spacing: 12) {
             Text("\(model.request.text.count) символов")
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            Text("Ударение: «+» перед гласной — з+амок")
+                .font(.caption).foregroundStyle(.secondary)
+                .help("Если слово прочитано с неправильным ударением, поставьте + перед ударной гласной. «Разбор текста» показывает, где RealSpeak поставит ударения (когда Chatterbox загружен).")
             Button("Разбор текста") {
                 Task {
                     guard let client = model.client else { return }
@@ -233,6 +237,10 @@ struct PreviewSheet: View {
                         .background(color(c.lang).opacity(0.2), in: Capsule())
                     VStack(alignment: .leading, spacing: 2) {
                         Text(c.text).textSelection(.enabled)
+                        if let stressed = c.stressed, stressed != c.text {
+                            Text("Ударения: \(stressed)")
+                                .font(.callout).foregroundStyle(.blue).textSelection(.enabled)
+                        }
                         if c.pauseAfterMs > 0 {
                             Text("пауза \(c.pauseAfterMs) мс").font(.caption2).foregroundStyle(.secondary)
                         }

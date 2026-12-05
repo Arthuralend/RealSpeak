@@ -105,6 +105,7 @@ struct EngineSettings: Codable, Equatable {
     var targetLufs: Double
     var maxHistory: Int
     var preloadOnStart: Bool?
+    var russianAutoStress: Bool?
 }
 
 struct PreviewChunk: Codable, Hashable {
@@ -112,6 +113,7 @@ struct PreviewChunk: Codable, Hashable {
     let lang: String
     let pauseAfterMs: Int
     let paragraphEnd: Bool
+    var stressed: String?
 }
 
 struct PreviewResponse: Codable {

@@ -143,3 +143,19 @@ def test_models_report_and_delete(client, tmp_path, monkeypatch):
     assert client.delete("/models/chatterbox").json()["freed_bytes"] == 1000
     assert not blob.exists()
     assert client.delete("/models/nope").status_code == 404
+
+
+def test_reference_prefers_sample_in_text_language(tmp_path):
+    from realspeak_engine.voices import VoiceLibrary
+
+    lib = VoiceLibrary(tmp_path)
+    v = lib.create("Ani", "hy", "", consent=True)
+    src = tmp_path / "a.wav"
+    src.write_bytes(wav_bytes(10))
+    lib.add_sample(v.id, src, "a.wav", transcript="Բարև ձեզ, ինչպես եք։")
+    lib.add_sample(v.id, src, "b.wav", transcript="Здравствуйте, как дела?")
+    lib.update(v.id, {"primary": 0})
+    assert lib.reference(v.id, "ru")[1].startswith("Здравствуйте")
+    assert lib.reference(v.id, "hy")[1].startswith("Բարև")
+    # no English sample: fall back to the primary one
+    assert lib.reference(v.id, "en")[1].startswith("Բարև")

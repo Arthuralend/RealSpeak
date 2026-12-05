@@ -106,6 +106,7 @@ class OmniVoiceEngine(Engine):
 
         ref_tokens = self._ref_tokens(voice) if voice is not None else None
         stability = float(np.clip(params.stability, 0.0, 1.0))
+        text = text.replace("+", "")  # user stress marks are for Chatterbox
         kwargs = dict(
             text=text,
             language=lang,

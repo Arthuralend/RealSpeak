@@ -32,6 +32,7 @@ class EngineRegistry:
             if cb:
                 cb.unload()
             cb = ChatterboxEngine(settings.chatterbox_python, settings.chatterbox_device)
+        cb.auto_stress = settings.russian_auto_stress
         self.engines = {"omnivoice": omni, "chatterbox": cb, "mock": old.get("mock") or MockEngine()}
         self.settings = settings
 

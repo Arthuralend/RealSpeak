@@ -16,7 +16,8 @@ uv venv --python 3.11 --allow-existing "$VENV"
 # setuptools<81 provides pkg_resources: without it Chatterbox's watermarker
 # (resemble-perth) silently fails to import and every model load crashes with
 # "'NoneType' object is not callable". uv venvs don't include setuptools.
-uv pip install --python "$VENV/bin/python" "chatterbox-tts>=0.1.7" "setuptools<81"
+# ruaccent marks Russian stress (Chatterbox was trained on stress-marked Russian)
+uv pip install --python "$VENV/bin/python" "chatterbox-tts>=0.1.7" "setuptools<81" "ruaccent>=1.6"
 
 echo "==> Checking Chatterbox installation…"
 "$VENV/bin/python" -W ignore - <<'PY'
@@ -24,6 +25,7 @@ import perth
 if perth.PerthImplicitWatermarker is None:
     raise SystemExit("resemble-perth watermarker failed to import (pkg_resources missing?)")
 import chatterbox.mtl_tts, chatterbox.vc  # noqa: F401
+import ruaccent  # noqa: F401
 print("Chatterbox imports OK")
 PY
 
@@ -47,5 +49,11 @@ from chatterbox.vc import ChatterboxVC as V
 V.from_pretrained('cpu')
 print('Chatterbox models ready.')
 " || echo "REALSPEAK-WARNING: Модели Chatterbox не скачались сейчас — они скачаются при первом использовании."
+  echo "==> Downloading Russian stress models (RUAccent)…"
+  "$VENV/bin/python" -W ignore -c "
+from ruaccent import RUAccent
+a = RUAccent(); a.load(omograph_model_size='turbo3.1', use_dictionary=True)
+print('RUAccent ready:', a.process_all('В старинном замке на горе жил мастер.'))
+" || echo "REALSPEAK-WARNING: Модели ударений не скачались сейчас — они скачаются при первой озвучке на русском."
 fi
 echo "Chatterbox installed."
