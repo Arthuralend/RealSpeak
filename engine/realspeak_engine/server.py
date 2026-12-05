@@ -58,7 +58,7 @@ class PreviewBody(BaseModel):
     language: str = "auto"
 
 
-def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
+def create_app(root: Path | None = None, token: str | None = None, warmup: bool = False) -> FastAPI:
     root = root or data_dir()
     settings = SettingsStore(root / "settings.json")
     registry = EngineRegistry(settings.get())
@@ -71,6 +71,9 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     def auth(x_realspeak_token: Optional[str] = Header(default=None)) -> None:
         if token and not secrets.compare_digest(x_realspeak_token or "", token):
             raise HTTPException(401, "Bad token")
+
+    if settings.get().preload_on_start and warmup:
+        threading.Thread(target=_warmup, args=(registry,), daemon=True, name="warmup").start()
 
     app = FastAPI(title="RealSpeak Engine", version=__version__, dependencies=[Depends(auth)])
     app.state.jobs = jobs
@@ -295,6 +298,15 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
     return app
 
 
+def _warmup(registry) -> None:
+    """Load every installed model in the background right after start."""
+    for engine in list(registry.engines.values()):
+        if engine.id == "mock" or not engine.availability()[0] or engine.loaded:
+            continue
+        print(f"[realspeak] warming up {engine.name}…", flush=True)
+        _safe_load(engine)
+
+
 def _safe_load(engine) -> None:
     try:
         engine.load()
@@ -317,7 +329,7 @@ def main() -> None:
 
     import uvicorn
 
-    app = create_app(token=token)
+    app = create_app(token=token, warmup=True)
     print(f"[realspeak] engine {__version__} on http://{args.host}:{args.port} data={data_dir()}", flush=True)
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
 

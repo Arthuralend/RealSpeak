@@ -22,6 +22,7 @@ class HistoryItem:
     duration: float
     created_at: float = field(default_factory=time.time)
     params: dict = field(default_factory=dict)
+    elapsed: float = 0.0  # seconds it took to generate
 
 
 class History:

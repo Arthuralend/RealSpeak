@@ -104,6 +104,7 @@ class ChatterboxEngine(Engine):
         self.python = python
         self.device = device
         self.worker = ChatterboxWorker(python, device) if python else None
+        self._model_ready = False
 
     def availability(self) -> tuple[bool, str]:
         if not self.python:
@@ -114,15 +115,18 @@ class ChatterboxEngine(Engine):
 
     @property
     def loaded(self) -> bool:
-        return bool(self.worker and self.worker.running)
+        """True once the model is in memory (not merely the worker process started)."""
+        return bool(self.worker and self.worker.running and self._model_ready)
 
     def load(self) -> None:
         ok, reason = self.availability()
         if not ok:
             raise RuntimeError(reason)
         self.worker.call({"cmd": "load"})
+        self._model_ready = True
 
     def unload(self) -> None:
+        self._model_ready = False
         if self.worker:
             self.worker.stop()
 

@@ -263,7 +263,8 @@ struct ResultBar: View {
         HStack(spacing: 12) {
             Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Готово · \(item.voiceName) · \(String(format: "%d:%02d", Int(item.duration) / 60, Int(item.duration) % 60))")
+                Text("Готово · \(item.voiceName) · \(String(format: "%d:%02d", Int(item.duration) / 60, Int(item.duration) % 60))"
+                     + (item.elapsed.map { String(format: " · создано за %.1f с", $0) } ?? ""))
                     .font(.callout.weight(.medium))
                 if let saved = model.lastSavedURL {
                     Text("Сохранено: \(saved.path)").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

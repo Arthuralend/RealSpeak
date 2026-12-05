@@ -108,7 +108,13 @@ class Synthesizer:
                     engine.last_error = f"Ошибка загрузки: {e}"
                     raise
             progress(i / len(chunks), f"Speaking {i + 1}/{len(chunks)} · {chunk.lang} · {engine.name}")
+            t0 = time.time()
             audio, engine_sr = engine.synthesize(chunk.text, chunk.lang, voice_ref, params)
+            print(
+                f"[realspeak] {engine.id} {chunk.lang} {len(chunk.text)} chars -> "
+                f"{len(audio) / engine_sr:.1f} s audio in {time.time() - t0:.1f} s",
+                flush=True,
+            )
             audio = au.resample(np.asarray(audio, dtype=np.float32).reshape(-1), engine_sr, sr)
             audio = au.trim_silence(audio, sr, threshold_db=-45, pad_ms=40)
 
@@ -147,7 +153,8 @@ class Synthesizer:
                 engine=", ".join(sorted(engines_used)),
                 file=final.name,
                 duration=round(len(full) / sr, 2),
-                params={**asdict(req), "text": None, "elapsed": round(time.time() - started, 2)},
+                params={**asdict(req), "text": None},
+                elapsed=round(time.time() - started, 2),
             )
         )
         return item, warnings

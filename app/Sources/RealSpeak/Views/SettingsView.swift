@@ -64,6 +64,14 @@ struct ModelsSettings: View {
                         Text("CPU").tag("cpu")
                     }
                 }
+                SwiftUI.Section("Скорость") {
+                    Toggle("Загружать модели в память при запуске", isOn: Binding(
+                        get: { binding.wrappedValue.preloadOnStart ?? true },
+                        set: { binding.wrappedValue.preloadOnStart = $0 }
+                    ))
+                    Text("Первая озвучка не будет ждать 15–30 с загрузки модели. На Mac с 8 ГБ памяти лучше выключить. Изменение применяется после перезапуска движка.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 SwiftUI.Section("Звук") {
                     LabeledSlider(title: "Громкость (LUFS)", value: binding.targetLufs, range: -30 ... -10, format: "%.0f")
                 }

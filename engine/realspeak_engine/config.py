@@ -37,6 +37,9 @@ class Settings:
     # Re-run Armenian output through Chatterbox voice conversion to push timbre
     # closer to the reference (only when the chatterbox worker is configured).
     armenian_similarity_boost: bool = False
+    # Load installed models into memory when the engine starts, so the first
+    # synthesis doesn't wait 15-30 s. Turn off on Macs with 8 GB of memory.
+    preload_on_start: bool = True
     target_lufs: float = -18.0
     max_history: int = 500
     extra: dict = field(default_factory=dict)

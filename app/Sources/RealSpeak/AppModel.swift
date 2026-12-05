@@ -62,6 +62,28 @@ final class AppModel {
         await refreshAll()
     }
 
+    /// True while installed models are still being loaded into memory
+    var isWarmingUp: Bool {
+        guard case .running = engine.state, let engines = health?.engines else { return false }
+        let installed = engines.filter { $0.id != "mock" && $0.available }
+        return (settings?.preloadOnStart ?? true) && !installed.isEmpty && installed.contains { !$0.loaded }
+    }
+
+    private var watchingWarmup = false
+
+    /// Refresh status while the engine loads models in the background (up to 5 min).
+    func watchWarmup() async {
+        guard !watchingWarmup else { return }
+        watchingWarmup = true
+        defer { watchingWarmup = false }
+        var polls = 0
+        while isWarmingUp && polls < 100 {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            await refreshHealth()
+            polls += 1
+        }
+    }
+
     func refreshAll() async {
         guard let client else { return }
         do {
@@ -74,6 +96,7 @@ final class AppModel {
             history = try await hi
             settings = try await s
             modelsReport = try? await client.models()
+            if isWarmingUp { Task { await watchWarmup() } }
         } catch {
             report(error)
         }

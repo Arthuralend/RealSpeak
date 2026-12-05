@@ -89,6 +89,7 @@ struct HistoryItem: Codable, Identifiable, Hashable {
     let file: String
     let duration: Double
     let createdAt: Double
+    var elapsed: Double?
 
     var date: Date { Date(timeIntervalSince1970: createdAt) }
     var fileExtension: String { (file as NSString).pathExtension }
@@ -103,6 +104,7 @@ struct EngineSettings: Codable, Equatable {
     var armenianSimilarityBoost: Bool
     var targetLufs: Double
     var maxHistory: Int
+    var preloadOnStart: Bool?
 }
 
 struct PreviewChunk: Codable, Hashable {

@@ -31,6 +31,12 @@ class Worker:
         self.device = device
         self.tts = None
         self.vc = None
+        # Reference voice prepared last time: (path, mtime). Preparing a voice
+        # (resample, speaker embedding, speech tokens) costs ~1-2 s, so do it
+        # only when the voice changes, not for every sentence.
+        self._tts_ref = None
+        self._default_conds = None
+        self._vc_ref = None
 
     def _device(self):
         import torch
@@ -44,7 +50,22 @@ class Worker:
             from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 
             self.tts = ChatterboxMultilingualTTS.from_pretrained(device=self._device())
+            self._default_conds = self.tts.conds  # built-in voice
         return self.tts
+
+    @staticmethod
+    def _key(path):
+        return (path, os.path.getmtime(path)) if path else None
+
+    def _use_voice(self, model, ref, exaggeration):
+        key = self._key(ref)
+        if key == self._tts_ref:
+            return
+        if ref:
+            model.prepare_conditionals(ref, exaggeration=exaggeration)
+        else:
+            model.conds = self._default_conds
+        self._tts_ref = key
 
     def load_vc(self):
         if self.vc is None:
@@ -65,11 +86,13 @@ class Worker:
             model = self.load_tts()
             if req.get("seed") is not None:
                 torch.manual_seed(int(req["seed"]))
+            exaggeration = float(req.get("exaggeration", 0.5))
+            self._use_voice(model, req.get("ref"), exaggeration)
             wav = model.generate(
                 req["text"],
                 language_id=req["lang"],
-                audio_prompt_path=req.get("ref"),
-                exaggeration=float(req.get("exaggeration", 0.5)),
+                audio_prompt_path=None,
+                exaggeration=exaggeration,
                 cfg_weight=float(req.get("cfg_weight", 0.5)),
                 temperature=float(req.get("temperature", 0.8)),
             )
@@ -77,7 +100,11 @@ class Worker:
             return {"sr": model.sr}
         if cmd == "vc":
             model = self.load_vc()
-            wav = model.generate(req["src"], target_voice_path=req["ref"])
+            key = self._key(req["ref"])
+            if key != self._vc_ref:
+                model.set_target_voice(req["ref"])
+                self._vc_ref = key
+            wav = model.generate(req["src"])
             torchaudio.save(req["out"], wav, model.sr)
             return {"sr": model.sr}
         raise ValueError(f"unknown command: {cmd}")

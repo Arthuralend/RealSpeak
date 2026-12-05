@@ -72,7 +72,7 @@ struct EngineStatusBadge: View {
 
     private var color: Color {
         switch model.engine.state {
-        case .running: return .green
+        case .running: return model.isWarmingUp ? .orange : .green
         case .starting: return .orange
         case .stopped: return .gray
         case .failed: return .red
@@ -83,6 +83,7 @@ struct EngineStatusBadge: View {
     private var text: String {
         switch model.engine.state {
         case .running:
+            if model.isWarmingUp { return "Загружаю модели в память…" }
             let loaded = model.health?.engines.filter(\.loaded).map(\.name) ?? []
             return loaded.isEmpty ? "Движок готов" : loaded.joined(separator: ", ")
         case .starting: return "Запуск…"
