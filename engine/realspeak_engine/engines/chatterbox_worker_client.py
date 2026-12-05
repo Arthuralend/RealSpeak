@@ -107,9 +107,9 @@ class ChatterboxEngine(Engine):
 
     def availability(self) -> tuple[bool, str]:
         if not self.python:
-            return False, "Not configured: run scripts/setup_chatterbox.sh and set its Python path in Settings"
+            return False, "Не установлен: установите его в Настройки → Модели"
         if not Path(self.python).exists():
-            return False, f"Python not found: {self.python}"
+            return False, f"Окружение Chatterbox не найдено ({self.python}): переустановите его в Настройки → Модели"
         return True, ""
 
     @property

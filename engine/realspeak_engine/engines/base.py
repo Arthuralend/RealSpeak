@@ -48,6 +48,8 @@ class Engine:
     supports_expressiveness = False
     #: Longest chunk (characters) the model handles reliably in one pass
     max_chunk_chars = 220
+    #: Last error from loading the model (shown in the app), cleared on success
+    last_error = ""
 
     def availability(self) -> tuple[bool, str]:
         return True, ""
@@ -67,6 +69,8 @@ class Engine:
 
     def info(self) -> EngineInfo:
         ok, reason = self.availability()
+        if ok and self.last_error:
+            reason = self.last_error
         return EngineInfo(
             id=self.id,
             name=self.name,

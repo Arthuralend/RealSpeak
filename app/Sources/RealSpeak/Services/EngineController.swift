@@ -19,6 +19,10 @@ final class EngineController {
     var state: State = .stopped
     var log: String = ""
     var setupLog: String = ""
+    /// "WARNING:" lines from the last installation (optional parts that failed)
+    var setupWarnings: [String] = []
+
+    static var setupLogFile: URL { appSupport.appendingPathComponent("setup.log") }
     private(set) var client: APIClient?
 
     private var process: Process?
@@ -183,6 +187,7 @@ final class EngineController {
         stop()
         state = .installing
         setupLog = ""
+        setupWarnings = []
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
         p.arguments = [script.path, "--preload"]
@@ -220,6 +225,11 @@ final class EngineController {
             }
         }
         pipe.fileHandleForReading.readabilityHandler = nil
+        // Read the complete log from disk (the pipe may miss the last lines)
+        let fullLog = (try? String(contentsOf: Self.setupLogFile, encoding: .utf8)) ?? setupLog
+        setupWarnings = fullLog.split(separator: "\n")
+            .filter { $0.hasPrefix("WARNING:") }
+            .map { String($0.dropFirst("WARNING:".count)).trimmingCharacters(in: .whitespaces) }
         if status == 0 {
             state = .stopped
             await start()

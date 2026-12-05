@@ -89,8 +89,13 @@ def main():
     args = ap.parse_args()
     try:
         import chatterbox  # noqa: F401
+        import perth
     except Exception as e:  # pragma: no cover - depends on the venv
         reply(ok=False, error=f"chatterbox-tts is not installed in {sys.executable}: {e}")
+        return
+    if perth.PerthImplicitWatermarker is None:  # pragma: no cover - depends on the venv
+        reply(ok=False, error="Chatterbox environment is incomplete (pkg_resources missing). "
+                              "Reinstall Chatterbox in Settings → Models.")
         return
     worker = Worker(args.device)
     reply(ok=True, ready=True)

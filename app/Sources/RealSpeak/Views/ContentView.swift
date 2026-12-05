@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct ContentView: View {
@@ -97,6 +98,9 @@ struct EngineFailedView: View {
         } actions: {
             Button("Повторить") { Task { await model.engine.restart(); await model.refreshAll() } }
             SettingsLink { Text("Настройки…") }
+            if FileManager.default.fileExists(atPath: EngineController.setupLogFile.path) {
+                Button("Журнал установки") { NSWorkspace.shared.open(EngineController.setupLogFile) }
+            }
         }
     }
 }
@@ -177,16 +181,17 @@ struct SetupView: View {
                 }
                 Button {
                     let components = selected
-                    Task {
-                        await model.engine.runSetup(components: components)
-                        await model.refreshAll()
-                    }
+                    Task { await model.install(components) }
                 } label: {
                     Label("Установить", systemImage: "arrow.down.circle").padding(.horizontal, 10)
                 }
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
                 .disabled(selected.isEmpty)
+            }
+            if FileManager.default.fileExists(atPath: EngineController.setupLogFile.path) && !installing {
+                Button("Открыть журнал установки") { NSWorkspace.shared.open(EngineController.setupLogFile) }
+                    .buttonStyle(.link)
             }
             if !model.engine.setupLog.isEmpty {
                 ScrollViewReader { proxy in

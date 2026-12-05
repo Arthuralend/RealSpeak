@@ -32,6 +32,13 @@ struct ModelsSettings: View {
                     FolderRow(title: "Нейросети (кэш Hugging Face)", path: cache)
                 }
                 FolderRow(title: "Python-окружения", path: EngineController.appSupport.path)
+                if FileManager.default.fileExists(atPath: EngineController.setupLogFile.path) {
+                    HStack {
+                        Text("Журнал установки")
+                        Spacer()
+                        Button("Открыть") { NSWorkspace.shared.open(EngineController.setupLogFile) }
+                    }
+                }
                 if let data = model.health?.dataDir {
                     FolderRow(title: "Голоса и история", path: data)
                 }
@@ -141,7 +148,14 @@ struct ComponentRow: View {
 
     private var info: EngineInfo? { model.engineInfo(component.rawValue) }
     private var report: ModelsReport.EngineModels? { model.modelsReport?.engines[component.rawValue] }
-    private var installed: Bool { model.engine.isInstalled(component) }
+    /// Chatterbox counts as installed only once the engine is configured to use it
+    /// (the installer does that last, after checking the environment works).
+    private var installed: Bool {
+        guard model.engine.isInstalled(component) else { return false }
+        if component == .chatterbox { return !(model.settings?.chatterboxPython ?? "").isEmpty }
+        return true
+    }
+    private var incomplete: Bool { !installed && model.engine.isInstalled(component) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -156,15 +170,17 @@ struct ComponentRow: View {
                     Text("На диске: \(ByteCountFormatter.string(fromByteCount: Int64(report.bytes), countStyle: .file))")
                         .font(.caption)
                 }
-                if installed, let info, !info.available {
-                    Text(info.reason).font(.caption).foregroundStyle(.orange)
+                if incomplete {
+                    Text("Установка не завершилась — нажмите «Переустановить».").font(.caption).foregroundStyle(.orange)
+                } else if installed, let info, !info.reason.isEmpty {
+                    Text(info.reason).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
                 }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 6) {
                 if !installed {
-                    Button("Установить") {
-                        Task { await model.install(component) }
+                    Button(incomplete ? "Переустановить" : "Установить") {
+                        Task { await model.install([component]) }
                     }
                     .disabled(!model.engine.canInstall)
                 } else {
@@ -192,6 +208,7 @@ struct ComponentRow: View {
     }
 
     private var statusText: String {
+        if incomplete { return "установка не завершена" }
         guard installed else { return "не установлен" }
         if info?.loaded == true { return "установлен · в памяти" }
         if report?.downloaded == false { return "установлен · модели скачаются при первом использовании" }

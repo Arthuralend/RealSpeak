@@ -307,9 +307,13 @@ final class AppModel {
         modelsReport = try? await client.models()
     }
 
-    func install(_ component: EngineController.Component) async {
-        await engine.runSetup(components: [component])
+    func install(_ components: Set<EngineController.Component>) async {
+        await engine.runSetup(components: components)
         await refreshAll()
+        if !engine.setupWarnings.isEmpty {
+            errorMessage = "Установка завершена с предупреждениями:\n\n" + engine.setupWarnings.joined(separator: "\n")
+                + "\n\nПодробности — в журнале установки (Настройки → Модели)."
+        }
     }
 
     func remove(_ component: EngineController.Component) async {

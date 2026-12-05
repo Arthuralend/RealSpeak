@@ -298,8 +298,10 @@ def create_app(root: Path | None = None, token: str | None = None) -> FastAPI:
 def _safe_load(engine) -> None:
     try:
         engine.load()
+        engine.last_error = ""
     except Exception as e:
-        print(f"[realspeak] failed to load {engine.id}: {e}")
+        engine.last_error = f"Ошибка загрузки: {e}"
+        print(f"[realspeak] failed to load {engine.id}: {e}", flush=True)
 
 
 def main() -> None:

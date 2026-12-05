@@ -34,6 +34,9 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 
 mkdir -p "$SUPPORT"
+# Keep a copy of everything in setup.log (shown by the app, handy for bug reports)
+exec > >(tee "$SUPPORT/setup.log") 2>&1
+echo "==> RealSpeak setup $(date) · components: ${COMPONENTS//,/ }"
 echo "==> Python environment: $VENV"
 uv venv --python 3.12 --allow-existing "$VENV"
 
@@ -53,9 +56,15 @@ else
   uv pip install --python "$VENV/bin/python" -e "$ENGINE_SRC$EXTRAS"
 fi
 
+# The engine itself is ready: from here on, failures only affect optional parts
+# and must not make the app ask for installation again.
+if [[ -n "${ENGINE_VERSION:-}" ]]; then
+  echo "$ENGINE_VERSION" > "$SUPPORT/engine-version"
+fi
+
 if want omnivoice && [[ "$PRELOAD" == "--preload" ]]; then
   echo "==> Downloading OmniVoice and Whisper (~3 GB)…"
-  "$VENV/bin/python" - <<'PY'
+  "$VENV/bin/python" - <<'PY' || echo "WARNING: OmniVoice/Whisper models were not downloaded now; they will download on first use."
 from mlx_audio.tts.utils import load as load_tts
 from mlx_audio.stt.utils import load as load_stt
 load_tts("mlx-community/OmniVoice-bfloat16")
@@ -66,14 +75,8 @@ fi
 
 if want chatterbox; then
   echo "==> Installing Chatterbox (Russian/English)…"
-  if ! bash "$SCRIPTS/setup_chatterbox.sh" "$PRELOAD"; then
-    echo "ERROR: Chatterbox installation failed." >&2
-    want omnivoice || exit 1
-    echo "WARNING: continuing without Chatterbox; OmniVoice will read Russian/English."
-  fi
+  bash "$SCRIPTS/setup_chatterbox.sh" "$PRELOAD" \
+    || echo "WARNING: Chatterbox could not be installed (see the log above). Russian/English will use OmniVoice."
 fi
 
-if [[ -n "${ENGINE_VERSION:-}" ]]; then
-  echo "$ENGINE_VERSION" > "$SUPPORT/engine-version"
-fi
 echo "SETUP COMPLETE"

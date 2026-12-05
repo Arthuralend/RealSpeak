@@ -101,7 +101,12 @@ class Synthesizer:
                 warnings.append(warn)
             if not engine.loaded:
                 progress(i / len(chunks), f"Loading {engine.name} (first run downloads the model)…")
-                engine.load()
+                try:
+                    engine.load()
+                    engine.last_error = ""
+                except Exception as e:
+                    engine.last_error = f"Ошибка загрузки: {e}"
+                    raise
             progress(i / len(chunks), f"Speaking {i + 1}/{len(chunks)} · {chunk.lang} · {engine.name}")
             audio, engine_sr = engine.synthesize(chunk.text, chunk.lang, voice_ref, params)
             audio = au.resample(np.asarray(audio, dtype=np.float32).reshape(-1), engine_sr, sr)
