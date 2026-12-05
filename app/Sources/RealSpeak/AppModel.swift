@@ -48,6 +48,7 @@ final class AppModel {
     var currentJob: Job?
     var lastResult: HistoryItem?
     var errorMessage: String?
+    var noticeMessage: String?
 
     private var pollTask: Task<Void, Never>?
 
@@ -311,7 +312,7 @@ final class AppModel {
         await engine.runSetup(components: components)
         await refreshAll()
         if !engine.setupWarnings.isEmpty {
-            errorMessage = "Установка завершена с предупреждениями:\n\n" + engine.setupWarnings.joined(separator: "\n")
+            noticeMessage = "Установка завершена, но не всё получилось:\n\n" + engine.setupWarnings.joined(separator: "\n")
                 + "\n\nПодробности — в журнале установки (Настройки → Модели)."
         }
     }

@@ -46,6 +46,6 @@ M.from_pretrained(device='cpu')
 from chatterbox.vc import ChatterboxVC as V
 V.from_pretrained('cpu')
 print('Chatterbox models ready.')
-" || echo "WARNING: Chatterbox models were not downloaded now; they will download on first use."
+" || echo "REALSPEAK-WARNING: Модели Chatterbox не скачались сейчас — они скачаются при первом использовании."
 fi
 echo "Chatterbox installed."

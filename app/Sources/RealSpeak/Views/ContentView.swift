@@ -48,6 +48,14 @@ struct ContentView: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
+        .alert("Установка", isPresented: Binding(
+            get: { model.noticeMessage != nil },
+            set: { if !$0 { model.noticeMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.noticeMessage ?? "")
+        }
     }
 }
 

@@ -22,6 +22,9 @@ final class EngineController {
     /// "WARNING:" lines from the last installation (optional parts that failed)
     var setupWarnings: [String] = []
 
+    /// Only lines the installer itself marks count as warnings (libraries print their own "WARNING:" lines)
+    static let warningMarker = "REALSPEAK-WARNING:"
+
     static var setupLogFile: URL { appSupport.appendingPathComponent("setup.log") }
     private(set) var client: APIClient?
 
@@ -228,8 +231,8 @@ final class EngineController {
         // Read the complete log from disk (the pipe may miss the last lines)
         let fullLog = (try? String(contentsOf: Self.setupLogFile, encoding: .utf8)) ?? setupLog
         setupWarnings = fullLog.split(separator: "\n")
-            .filter { $0.hasPrefix("WARNING:") }
-            .map { String($0.dropFirst("WARNING:".count)).trimmingCharacters(in: .whitespaces) }
+            .filter { $0.hasPrefix(Self.warningMarker) }
+            .map { String($0.dropFirst(Self.warningMarker.count)).trimmingCharacters(in: .whitespaces) }
         if status == 0 {
             state = .stopped
             await start()

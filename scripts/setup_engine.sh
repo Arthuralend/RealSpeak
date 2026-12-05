@@ -64,7 +64,7 @@ fi
 
 if want omnivoice && [[ "$PRELOAD" == "--preload" ]]; then
   echo "==> Downloading OmniVoice and Whisper (~3 GB)…"
-  "$VENV/bin/python" - <<'PY' || echo "WARNING: OmniVoice/Whisper models were not downloaded now; they will download on first use."
+  "$VENV/bin/python" - <<'PY' || echo "REALSPEAK-WARNING: Модели OmniVoice/Whisper не скачались сейчас — они скачаются при первом использовании."
 from mlx_audio.tts.utils import load as load_tts
 from mlx_audio.stt.utils import load as load_stt
 load_tts("mlx-community/OmniVoice-bfloat16")
@@ -76,7 +76,7 @@ fi
 if want chatterbox; then
   echo "==> Installing Chatterbox (Russian/English)…"
   bash "$SCRIPTS/setup_chatterbox.sh" "$PRELOAD" \
-    || echo "WARNING: Chatterbox could not be installed (see the log above). Russian/English will use OmniVoice."
+    || echo "REALSPEAK-WARNING: Chatterbox не установился (подробности в журнале). Русский и английский будет озвучивать OmniVoice."
 fi
 
 echo "SETUP COMPLETE"
