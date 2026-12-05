@@ -51,6 +51,38 @@ jobs:
             gh release create build-logs --prerelease --title "Build logs" --notes "CI logs" --target "${GITHUB_SHA}"
           gh release upload build-logs build/build-log.txt --clobber
 
+  chatterbox-vocab:
+    # Which stress marks does Chatterbox's multilingual tokenizer know?
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect vocabulary
+        run: |
+          mkdir -p logs
+          curl -sfL -o vocab.json https://huggingface.co/ResembleAI/chatterbox/resolve/main/grapheme_mtl_merged_expanded_v1.json
+          python3 - > logs/vocab-check.txt <<'PY'
+          import json, unicodedata
+          tok = json.load(open("vocab.json"))
+          vocab = tok["model"]["vocab"]
+          print("model type:", tok["model"].get("type"), "size:", len(vocab))
+          for ch in ["\u0301", "\u0300", "+", "'", "\u0306", "\u0308", "ё", "е"]:
+              name = unicodedata.name(ch, "?")
+              print(repr(ch), name, "IN VOCAB" if ch in vocab else "missing")
+          acc = [t for t in vocab if "\u0301" in t][:30]
+          print("tokens with U+0301:", acc)
+          cyr = [t for t in vocab if any("\u0400" <= c <= "\u04ff" for c in t)][:60]
+          print("cyrillic tokens sample:", cyr)
+          print("normalizer:", json.dumps(tok.get("normalizer"))[:300])
+          print("pre_tokenizer:", json.dumps(tok.get("pre_tokenizer"))[:300])
+          PY
+          cat logs/vocab-check.txt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ci-logs -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create ci-logs -R "$GITHUB_REPOSITORY" --prerelease --title "CI logs" --notes "CI logs" --target "${GITHUB_SHA}"
+          gh release upload ci-logs -R "$GITHUB_REPOSITORY" logs/vocab-check.txt --clobber
+
   installer-test:
     # Runs what the app does on a clean Mac and publishes logs to the "ci-logs" release
     needs: dmg
