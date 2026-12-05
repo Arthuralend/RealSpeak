@@ -50,3 +50,25 @@ jobs:
           gh release view build-logs >/dev/null 2>&1 || \
             gh release create build-logs --prerelease --title "Build logs" --notes "CI logs" --target "${GITHUB_SHA}"
           gh release upload build-logs build/build-log.txt --clobber
+
+  installer-test:
+    # Runs what the app does on a clean Mac and publishes logs to the "ci-logs" release
+    needs: dmg
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app
+        run: ./scripts/build_app.sh
+      - name: Installer + engine smoke test
+        run: ./scripts/ci_installer_test.sh
+      - name: Publish logs
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd build/ci-logs && ls -la
+          gh release view ci-logs >/dev/null 2>&1 || \
+            gh release create ci-logs --prerelease --title "CI logs" --notes "Installer test logs" --target "${GITHUB_SHA}"
+          gh release upload ci-logs ./* --clobber
+
