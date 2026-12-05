@@ -142,6 +142,13 @@ struct SynthSettingsPanel: View {
                 if let info = selectedEngine, !info.available {
                     Text(info.reason).font(.caption).foregroundStyle(.orange)
                 }
+                if usesHybrid {
+                    Text(model.request.voiceId == nil
+                         ? "Выберите клонированный голос сверху — иначе прозвучит обычный голос macOS."
+                         : "Голос macOS читает текст, Chatterbox сразу переносит его в выбранный тембр. Армянский по-прежнему озвучивает OmniVoice.")
+                        .font(.caption)
+                        .foregroundStyle(model.request.voiceId == nil ? .orange : .secondary)
+                }
                 Picker("Качество", selection: $model.request.quality) {
                     Text("Быстро").tag("fast")
                     Text("Баланс").tag("balanced")
@@ -181,6 +188,11 @@ struct SynthSettingsPanel: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private var usesHybrid: Bool {
+        model.request.engine == "macos"
+            || (model.request.engine == "auto" && model.settings?.preferredEngineRuEn == "macos")
     }
 
     private var selectedEngine: EngineInfo? {

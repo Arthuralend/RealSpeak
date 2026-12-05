@@ -128,6 +128,13 @@ class ChatterboxEngine(Engine):
         if self.auto_stress and resp.get("stress_error"):
             print(f"[realspeak] Russian auto-stress unavailable: {resp['stress_error']}", flush=True)
 
+    def load_vc(self) -> None:
+        """Load only the voice-conversion model (what the macOS hybrid engine needs)."""
+        ok, reason = self.availability()
+        if not ok:
+            raise RuntimeError(reason)
+        self.worker.call({"cmd": "load_vc"})
+
     def unload(self) -> None:
         self._model_ready = False
         if self.worker:

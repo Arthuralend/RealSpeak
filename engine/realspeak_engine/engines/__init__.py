@@ -5,6 +5,7 @@ from __future__ import annotations
 from ..config import Settings
 from .base import Engine, EngineInfo, SynthParams, VoiceRef
 from .chatterbox_worker_client import ChatterboxEngine
+from .macos_say import MacOSVoiceEngine
 from .mock import MockEngine
 from .omnivoice_mlx import OmniVoiceEngine
 
@@ -33,7 +34,16 @@ class EngineRegistry:
                 cb.unload()
             cb = ChatterboxEngine(settings.chatterbox_python, settings.chatterbox_device)
         cb.auto_stress = settings.russian_auto_stress
-        self.engines = {"omnivoice": omni, "chatterbox": cb, "mock": old.get("mock") or MockEngine()}
+        mac = old.get("macos")
+        if not isinstance(mac, MacOSVoiceEngine):
+            mac = MacOSVoiceEngine()
+        mac.voice_names = {"ru": settings.macos_voice_ru, "en": settings.macos_voice_en}
+        self.engines = {
+            "omnivoice": omni,
+            "chatterbox": cb,
+            "macos": mac,
+            "mock": old.get("mock") or MockEngine(),
+        }
         self.settings = settings
 
     def get(self, engine_id: str) -> Engine:

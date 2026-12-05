@@ -106,6 +106,27 @@ struct EngineSettings: Codable, Equatable {
     var maxHistory: Int
     var preloadOnStart: Bool?
     var russianAutoStress: Bool?
+    var macosVoiceRu: String?
+    var macosVoiceEn: String?
+}
+
+/// A built-in macOS voice (used by the hybrid "macOS voice → your timbre" engine).
+struct SystemVoice: Codable, Hashable, Identifiable {
+    let name: String
+    let locale: String
+    let lang: String
+    let quality: String
+    let novelty: Bool
+    var id: String { name }
+    var title: String {
+        let q = quality == "premium" ? " · премиум" : quality == "enhanced" ? " · улучшенный" : ""
+        return "\(name) (\(locale))\(q)"
+    }
+}
+
+struct SystemVoices: Codable {
+    let voices: [SystemVoice]
+    let current: [String: String]
 }
 
 struct PreviewChunk: Codable, Hashable {

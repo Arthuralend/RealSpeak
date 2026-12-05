@@ -125,16 +125,24 @@ class Synthesizer:
             audio = au.resample(np.asarray(audio, dtype=np.float32).reshape(-1), engine_sr, sr)
             audio = au.trim_silence(audio, sr, threshold_db=-45, pad_ms=40)
 
-            if (
-                chunk.lang == "hy"
-                and voice_ref is not None
-                and settings.armenian_similarity_boost
-                and engine.id != "chatterbox"
-            ):
+            # Hybrid engine (macOS voice) always takes the cloned timbre; Armenian
+            # OmniVoice output optionally does (similarity boost).
+            hybrid = getattr(engine, "wants_voice_conversion", False)
+            boost = chunk.lang == "hy" and settings.armenian_similarity_boost and engine.id != "chatterbox"
+            if voice_ref is not None and (hybrid or boost):
                 cb = self.registry.engines.get("chatterbox")
                 if isinstance(cb, ChatterboxEngine) and cb.availability()[0]:
-                    progress(i / len(chunks), f"Matching timbre {i + 1}/{len(chunks)}…")
+                    progress(i / len(chunks), f"Переношу тембр «{voice_name}» {i + 1}/{len(chunks)}…")
+                    t1 = time.time()
                     audio = cb.convert_voice(audio, sr, voice_ref)
+                    audio = au.trim_silence(audio, sr, threshold_db=-45, pad_ms=40)
+                    print(f"[realspeak] chatterbox VC {len(audio) / sr:.1f} s in {time.time() - t1:.1f} s", flush=True)
+                elif hybrid:
+                    warn = "Chatterbox не установлен — текст прочитан голосом macOS без вашего тембра"
+                    if warn not in warnings:
+                        warnings.append(warn)
+            elif hybrid and i == 0:
+                warnings.append("Голос для клонирования не выбран — прочитано системным голосом macOS")
 
             pieces.append((audio, chunk.pause_after_ms))
             engines_used.add(engine.name)

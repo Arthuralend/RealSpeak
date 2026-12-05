@@ -121,6 +121,26 @@ def create_app(root: Path | None = None, token: str | None = None, warmup: bool 
         threading.Thread(target=_safe_load, args=(engine,), daemon=True).start()
         return {"status": "loading"}
 
+    @app.get("/macos/voices/refresh")
+    def macos_voices_refresh():
+        return macos_voices(refresh=True)
+
+    @app.get("/macos/voices")
+    def macos_voices(refresh: bool = False):
+        """Installed macOS voices for the hybrid engine, and the ones it will use."""
+        mac = registry.engines["macos"]
+        voices = mac.system_voices(refresh=refresh)
+        current = {}
+        for lang in ("ru", "en"):
+            try:
+                current[lang] = mac.voice_for(lang)
+            except Exception:
+                current[lang] = ""
+        return {
+            "voices": [v.to_dict() for v in voices if v.lang in ("ru", "en")],
+            "current": current,
+        }
+
     @app.get("/models")
     def get_models():
         return models_report(settings.get())
@@ -314,8 +334,17 @@ def create_app(root: Path | None = None, token: str | None = None, warmup: bool 
 
 def _warmup(registry) -> None:
     """Load every installed model in the background right after start."""
+    hybrid = registry.settings.preferred_engine_ru_en == "macos"
     for engine in list(registry.engines.values()):
-        if engine.id == "mock" or not engine.availability()[0] or engine.loaded:
+        if engine.id in ("mock", "macos") or not engine.availability()[0] or engine.loaded:
+            continue
+        if engine.id == "chatterbox" and hybrid:
+            # Russian/English go through macOS voices: only the VC model is needed
+            print("[realspeak] warming up Chatterbox VC…", flush=True)
+            try:
+                engine.load_vc()
+            except Exception as e:
+                print(f"[realspeak] failed to load Chatterbox VC: {e}", flush=True)
             continue
         print(f"[realspeak] warming up {engine.name}…", flush=True)
         _safe_load(engine)

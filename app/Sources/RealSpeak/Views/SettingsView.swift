@@ -14,6 +14,7 @@ struct SettingsView: View {
 struct ModelsSettings: View {
     @Environment(AppModel.self) private var model
     @State private var draft: EngineSettings?
+    @State private var systemVoices: SystemVoices?
 
     var body: some View {
         Form {
@@ -21,6 +22,8 @@ struct ModelsSettings: View {
                 ForEach(EngineController.Component.allCases) { c in
                     ComponentRow(component: c)
                 }
+                Text("Встроен и не требует скачивания: «Голос macOS → ваш тембр» — системный голос macOS читает русский или английский текст, Chatterbox переносит его в ваш клонированный голос.")
+                    .font(.caption).foregroundStyle(.secondary)
                 if let mock = model.engineInfo("mock") {
                     Text("Также всегда доступен «\(mock.name)» — для проверки интерфейса без нейросетей.")
                         .font(.caption).foregroundStyle(.secondary)
@@ -49,6 +52,11 @@ struct ModelsSettings: View {
                     Picker("Русский и английский озвучивает", selection: binding.preferredEngineRuEn) {
                         Text("OmniVoice (MLX)").tag("omnivoice")
                         Text("Chatterbox (PyTorch MPS)").tag("chatterbox")
+                        Text("Голос macOS → ваш тембр (Chatterbox VC)").tag("macos")
+                    }
+                    if binding.wrappedValue.preferredEngineRuEn == "macos" {
+                        Text("Текст читает системный голос macOS (ударения и дикция от Apple), затем Chatterbox сразу переносит запись в тембр выбранного клонированного голоса. Без выбранного голоса звучит сам голос macOS.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                     Toggle("Автоматические ударения в русском (RUAccent)", isOn: Binding(
                         get: { binding.wrappedValue.russianAutoStress ?? true },
@@ -59,6 +67,25 @@ struct ModelsSettings: View {
                     Toggle("Усиление сходства для армянского (Chatterbox VC)", isOn: binding.armenianSimilarityBoost)
                     Text("Армянский всегда синтезирует OmniVoice. Опция дополнительно прогоняет результат через голосовой конвертер Chatterbox — тембр ближе к образцу, но синтез медленнее.")
                         .font(.caption).foregroundStyle(.secondary)
+                }
+                SwiftUI.Section("Голоса macOS для гибридного режима") {
+                    SystemVoicePicker(title: "Русский", lang: "ru", voices: systemVoices,
+                                      selection: Binding(get: { binding.wrappedValue.macosVoiceRu ?? "" },
+                                                         set: { binding.wrappedValue.macosVoiceRu = $0 }))
+                    SystemVoicePicker(title: "Английский", lang: "en", voices: systemVoices,
+                                      selection: Binding(get: { binding.wrappedValue.macosVoiceEn ?? "" },
+                                                         set: { binding.wrappedValue.macosVoiceEn = $0 }))
+                    HStack {
+                        Text("Лучше всего звучат голоса «улучшенного» и «премиум» качества (Milena, Yuri, Ava, Zoe…): их можно бесплатно скачать в Системных настройках → Универсальный доступ → Устный контент → Системный голос → Управление голосами.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        VStack(alignment: .trailing) {
+                            Button("Открыть настройки") {
+                                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess")!)
+                            }
+                            Button("Обновить список") { Task { await loadSystemVoices(refresh: true) } }
+                        }
+                    }
                 }
                 SwiftUI.Section("Модели") {
                     TextField("OmniVoice (Hugging Face id)", text: binding.omnivoiceModel)
@@ -97,6 +124,44 @@ struct ModelsSettings: View {
         .task {
             await model.refreshHealth()
             await model.refreshModels()
+            await loadSystemVoices()
+        }
+    }
+
+    private func loadSystemVoices(refresh: Bool = false) async {
+        guard let client = model.client else { return }
+        systemVoices = try? await client.systemVoices(refresh: refresh)
+    }
+}
+
+/// Choose the built-in macOS voice the hybrid engine reads with; ▶ plays a sample.
+struct SystemVoicePicker: View {
+    let title: String
+    let lang: String
+    let voices: SystemVoices?
+    @Binding var selection: String
+
+    private var list: [SystemVoice] {
+        (voices?.voices ?? []).filter { $0.lang == lang }
+            .sorted { ($0.novelty ? 1 : 0, $0.name) < ($1.novelty ? 1 : 0, $1.name) }
+    }
+
+    var body: some View {
+        HStack {
+            Picker(title, selection: $selection) {
+                Text("Авто" + ((voices?.current[lang]).map { $0.isEmpty ? " — голос не найден" : " — \($0)" } ?? "")).tag("")
+                if !list.isEmpty { Divider() }
+                ForEach(list) { v in Text(v.title).tag(v.name) }
+            }
+            Button {
+                let name = selection.isEmpty ? (voices?.current[lang] ?? "") : selection
+                guard !name.isEmpty else { return }
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: "/usr/bin/say")
+                p.arguments = ["-v", name, lang == "ru" ? "Здравствуйте! Так звучит этот голос." : "Hello! This is how this voice sounds."]
+                try? p.run()
+            } label: { Image(systemName: "play.fill") }
+            .help("Прослушать системный голос (без переноса тембра)")
         }
     }
 }

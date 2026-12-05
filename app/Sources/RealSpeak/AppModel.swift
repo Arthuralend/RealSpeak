@@ -65,7 +65,11 @@ final class AppModel {
     /// True while installed models are still being loaded into memory
     var isWarmingUp: Bool {
         guard case .running = engine.state, let engines = health?.engines else { return false }
-        let installed = engines.filter { $0.id != "mock" && $0.available }
+        // In the macOS hybrid mode only Chatterbox's voice converter is preloaded
+        let hybrid = settings?.preferredEngineRuEn == "macos"
+        let installed = engines.filter {
+            !["mock", "macos"].contains($0.id) && $0.available && !(hybrid && $0.id == "chatterbox")
+        }
         return (settings?.preloadOnStart ?? true) && !installed.isEmpty && installed.contains { !$0.loaded }
     }
 

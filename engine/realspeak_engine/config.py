@@ -27,7 +27,12 @@ def data_dir() -> Path:
 class Settings:
     # Which engine handles Russian/English when "auto" is requested (falls back
     # to OmniVoice if Chatterbox is not installed). Armenian always uses OmniVoice.
+    # "macos" = hybrid: a built-in macOS voice reads the text, Chatterbox VC
+    # then gives it the timbre of the selected cloned voice.
     preferred_engine_ru_en: str = "chatterbox"
+    # macOS voices for the hybrid engine ("" = pick the best installed one)
+    macos_voice_ru: str = ""
+    macos_voice_en: str = ""
     omnivoice_model: str = "mlx-community/OmniVoice-bfloat16"
     whisper_model: str = "mlx-community/whisper-large-v3-turbo"
     # Python interpreter of a separate venv with `chatterbox-tts` installed (optional).

@@ -2,7 +2,8 @@
 """Standalone Chatterbox worker. Runs inside its own venv (see scripts/setup_chatterbox.sh).
 
 Protocol: one JSON object per line on stdin, one JSON reply per line on stdout.
-  {"cmd": "load"}
+  {"cmd": "load"}            (TTS model + Russian stress)
+  {"cmd": "load_vc"}         (voice-conversion model only)
   {"cmd": "tts", "text", "lang", "ref", "out", "exaggeration", "cfg_weight", "temperature", "seed"}
   {"cmd": "vc", "src", "ref", "out"}
   {"cmd": "quit"}
@@ -138,6 +139,9 @@ class Worker:
             if req.get("stress", True):
                 self.stresser.load()
             return {"stress": self.stresser.model is not None, "stress_error": self.stresser.error}
+        if cmd == "load_vc":
+            self.load_vc()
+            return {}
         if cmd == "stress":  # for previews and tests
             return {"text": self.stresser.apply(req["text"], req.get("auto", True))}
         if cmd == "tts":
